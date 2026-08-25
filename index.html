@@ -634,11 +634,17 @@
   function normalizeDateString(dateStr) {
     if (!dateStr) return '';
     let s = String(dateStr).trim();
-    if (s.includes('T')) return s.split('T')[0];
+    
+    // Jika formatnya murni YYYY-MM-DD dari kalender lokal, langsung pakai (jangan diubah)
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    
+    // Jika ada huruf T (format global database), konversi ke waktu lokal PC terlebih dahulu!
     const d = new Date(s);
-    if (isNaN(d.getTime())) return s;
-    return getLocalDateString(d);
+    if (!isNaN(d.getTime())) return getLocalDateString(d);
+    
+    // Fallback jika format teks tidak standar
+    if (s.includes('T')) return s.split('T')[0];
+    return s;
   }
 
   window.requestSecureAccess = function(tabId) {
