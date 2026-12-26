@@ -2475,6 +2475,49 @@
     if (!w) return showToast("Popup diblokir browser! Izinkan popup untuk cetak PDF.", false);
     let logoHtml = dbState.branding.logo_url ? `<img src="${convertToDirectDriveLink(dbState.branding.logo_url)}" style="max-height: 50px; margin-bottom: 8px;">` : '';
 
+    const woundDt = {};
+    dbState.luka.forEach(l => woundDt[l.nama_luka] = { c: 0, o: 0 });
+    let ritelBebasCase = 0, ritelBebasOmzet = 0;
+
+    filteredVisits.forEach(vO => {
+      let rawJasa = 0, rawRetail = 0;
+      const sarana = pCN(vO.jasa_sarana), diskon = pCN(vO.diskon);
+      try {
+        JSON.parse(vO.items_json || '[]').forEach(i => {
+          const line = pCN(i.price) * (pCN(i.qty) || 1);
+          if (i.type === 'jasa') rawJasa += line; else rawRetail += line;
+        });
+      } catch (e) { }
+      rawJasa += sarana;
+      const gross = rawJasa + rawRetail;
+      let netOmzet = pCN(vO.grand_total);
+      if (netOmzet === 0 && gross > 0) netOmzet = Math.max(0, gross - diskon);
+
+      if (vO.tipe_luka && woundDt[vO.tipe_luka]) {
+        woundDt[vO.tipe_luka].c++; woundDt[vO.tipe_luka].o += netOmzet;
+      } else {
+        ritelBebasCase++; ritelBebasOmzet += netOmzet;
+      }
+    });
+
+    let epidRowsHtml = '';
+    let idxL = 1;
+    let totalKasusAll = 0;
+    let totalOmzetEpidAll = 0;
+    dbState.luka.forEach(l => {
+      const cVal = woundDt[l.nama_luka]?.c || 0;
+      const oVal = woundDt[l.nama_luka]?.o || 0;
+      totalKasusAll += cVal;
+      totalOmzetEpidAll += oVal;
+      epidRowsHtml += `<tr><td style="text-align:center;">${idxL++}</td><td>${l.nama_luka}</td><td style="text-align:center;">${cVal}</td><td style="text-align:right;">Rp ${Math.round(oVal).toLocaleString('id-ID')}</td></tr>`;
+    });
+
+    if (ritelBebasOmzet > 0 || ritelBebasCase > 0) {
+      totalKasusAll += ritelBebasCase;
+      totalOmzetEpidAll += ritelBebasOmzet;
+      epidRowsHtml += `<tr><td style="text-align:center;">${idxL++}</td><td style="font-weight:bold;">Penjualan Langsung Kasir (Non-Medis / Tanpa RM)</td><td style="text-align:center; font-weight:bold;">${ritelBebasCase}</td><td style="text-align:right; font-weight:bold;">Rp ${Math.round(ritelBebasOmzet).toLocaleString('id-ID')}</td></tr>`;
+    }
+
     let content = `
       <html>
       <head>
@@ -2488,7 +2531,7 @@
           .header h2 { margin: 0; font-size: 18px; text-transform: uppercase; }
           .header p { margin: 2px 0 0; font-size: 11px; color: #444; }
           .period-badge { background: #f0fdf4; border: 1px solid #10b981; padding: 6px 12px; display: inline-block; font-weight: bold; font-size: 11px; border-radius: 4px; margin-bottom: 15px; }
-          .pnl-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 11px; }
+          .pnl-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
           .pnl-table td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
           .pnl-table .row-header { font-weight: bold; background: #f8fafc; text-transform: uppercase; }
           .pnl-table .row-sub { padding-left: 25px; color: #475569; }
@@ -2520,6 +2563,22 @@
           <div class="period-badge">LAPORAN LABA RUGI KLINIK (PROFIT &amp; LOSS STATEMENT)<br><span style="font-size:10px; font-weight:normal;">${periodLabel}</span></div>
         </div>
 
+        <div class="section-title">1. Epidemiologi Sebaran Kasus Luka &amp; Kontribusi Omzet</div>
+        <table>
+          <thead>
+            <tr><th style="width:32px;text-align:center;">No</th><th>Jenis Luka / Diagnosis</th><th style="text-align:center;width:110px;">Jumlah Kasus</th><th style="text-align:right;width:150px;">Total Omzet</th></tr>
+          </thead>
+          <tbody>
+            ${epidRowsHtml}
+            <tr class="total-row">
+              <td colspan="2" style="text-align:right;">TOTAL KESELURUHAN</td>
+              <td style="text-align:center;">${totalKasusAll}</td>
+              <td style="text-align:right;">Rp ${Math.round(totalOmzetEpidAll).toLocaleString('id-ID')}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="section-title">2. Ringkasan Laba Rugi Klinik (Profit &amp; Loss)</div>
         <table class="pnl-table">
           <tr class="row-header">
             <td>1. PENDAPATAN / OMZET BERSIH (NET REVENUE)</td>
@@ -2559,65 +2618,6 @@
         <div class="note-box">
           <b>Catatan:</b> Rincian penjualan per item Pemakaian BHP Tindakan (RM) dan Penjualan Langsung Kasir (BHP Ecer &amp; Retail) disajikan terpisah pada tombol <b>Cetak BHP &amp; Retail (A4)</b> agar laporan Laba Rugi ringkas dan tidak duplikat.
         </div>
-
-        <div class="section-title">Epidemiologi Sebaran Kasus Luka &amp; Kontribusi Omzet</div>
-        <table>
-          <thead>
-            <tr><th style="width:32px;text-align:center;">No</th><th>Jenis Luka / Diagnosis</th><th style="text-align:center;width:110px;">Jumlah Kasus</th><th style="text-align:right;width:150px;">Total Omzet</th></tr>
-          </thead>
-          <tbody>
-    `;
-
-    const woundDt = {};
-    dbState.luka.forEach(l => woundDt[l.nama_luka] = { c: 0, o: 0 });
-    let ritelBebasCase = 0, ritelBebasOmzet = 0;
-
-    filteredVisits.forEach(vO => {
-      let rawJasa = 0, rawRetail = 0;
-      const sarana = pCN(vO.jasa_sarana), diskon = pCN(vO.diskon);
-      try {
-        JSON.parse(vO.items_json || '[]').forEach(i => {
-          const line = pCN(i.price) * (pCN(i.qty) || 1);
-          if (i.type === 'jasa') rawJasa += line; else rawRetail += line;
-        });
-      } catch (e) { }
-      rawJasa += sarana;
-      const gross = rawJasa + rawRetail;
-      let netOmzet = pCN(vO.grand_total);
-      if (netOmzet === 0 && gross > 0) netOmzet = Math.max(0, gross - diskon);
-
-      if (vO.tipe_luka && woundDt[vO.tipe_luka]) {
-        woundDt[vO.tipe_luka].c++; woundDt[vO.tipe_luka].o += netOmzet;
-      } else {
-        ritelBebasCase++; ritelBebasOmzet += netOmzet;
-      }
-    });
-    
-    let idxL = 1;
-    let totalKasusAll = 0;
-    let totalOmzetEpidAll = 0;
-    dbState.luka.forEach(l => {
-      const cVal = woundDt[l.nama_luka]?.c || 0;
-      const oVal = woundDt[l.nama_luka]?.o || 0;
-      totalKasusAll += cVal;
-      totalOmzetEpidAll += oVal;
-      content += `<tr><td style="text-align:center;">${idxL++}</td><td>${l.nama_luka}</td><td style="text-align:center;">${cVal}</td><td style="text-align:right;">Rp ${Math.round(oVal).toLocaleString('id-ID')}</td></tr>`;
-    });
-
-    if (ritelBebasOmzet > 0 || ritelBebasCase > 0) {
-      totalKasusAll += ritelBebasCase;
-      totalOmzetEpidAll += ritelBebasOmzet;
-      content += `<tr><td style="text-align:center;">${idxL++}</td><td style="font-weight:bold;">Penjualan Langsung Kasir (Non-Medis / Tanpa RM)</td><td style="text-align:center; font-weight:bold;">${ritelBebasCase}</td><td style="text-align:right; font-weight:bold;">Rp ${Math.round(ritelBebasOmzet).toLocaleString('id-ID')}</td></tr>`;
-    }
-
-    content += `
-            <tr class="total-row">
-              <td colspan="2" style="text-align:right;">TOTAL KESELURUHAN</td>
-              <td style="text-align:center;">${totalKasusAll}</td>
-              <td style="text-align:right;">Rp ${Math.round(totalOmzetEpidAll).toLocaleString('id-ID')}</td>
-            </tr>
-          </tbody>
-        </table>
 
         <div class="footer-sig">
           <div class="sig-box">
