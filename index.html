@@ -2269,13 +2269,10 @@
     let totalOmzet = 0, omzetJasa = 0, omzetBhp = 0, omzetRetail = 0;
     let totalHppBhp = 0, totalHppRetail = 0;
     let totalKomisiSDM = 0, totalDiskonAll = 0;
-    const bhpSummary = {};
-    const retailSummary = {};
 
     filteredVisits.forEach(vO => {
       let rawJasa = 0, rawBhp = 0, rawRetail = 0;
       const sarana = pCN(vO.jasa_sarana), diskon = pCN(vO.diskon);
-      const isDirectSales = String(vO.id_kunjungan || '').startsWith('RTL') || String(vO.no_rm) === 'UMUM' || String(vO.no_rm) === 'RITEL BEBAS';
       totalDiskonAll += diskon;
 
       try {
@@ -2286,7 +2283,6 @@
           const lineTotal = price * qty;
           const unitHpp = getUnitHpp(i);
           const lineHpp = unitHpp * qty;
-          const key = i.name || i.code || 'Item';
 
           if (i.type === 'jasa') {
             rawJasa += lineTotal;
@@ -2296,18 +2292,9 @@
           } else if (i.type === 'retail') {
             rawRetail += lineTotal;
             totalHppRetail += lineHpp;
-            if (!retailSummary[key]) retailSummary[key] = { name: key, qty: 0, omzet: 0, hpp: 0 };
-            retailSummary[key].qty += qty;
-            retailSummary[key].omzet += lineTotal;
-            retailSummary[key].hpp += lineHpp;
           } else {
             rawBhp += lineTotal;
             totalHppBhp += lineHpp;
-            if (!bhpSummary[key]) bhpSummary[key] = { name: key, qtyRm: 0, qtyLangsung: 0, omzet: 0, hpp: 0 };
-            if (isDirectSales) bhpSummary[key].qtyLangsung += qty;
-            else bhpSummary[key].qtyRm += qty;
-            bhpSummary[key].omzet += lineTotal;
-            bhpSummary[key].hpp += lineHpp;
           }
         });
       } catch (e) {}
@@ -2345,6 +2332,7 @@
     const marginLaba = totalOmzet > 0 ? ((labaBersih / totalOmzet) * 100).toFixed(1) : 0;
 
     const w = window.open('', '_blank');
+    if (!w) return showToast("Popup diblokir browser! Izinkan popup untuk cetak PDF.", false);
     let logoHtml = dbState.branding.logo_url ? `<img src="${convertToDirectDriveLink(dbState.branding.logo_url)}" style="max-height: 50px; margin-bottom: 8px;">` : '';
 
     let content = `
@@ -2352,7 +2340,10 @@
       <head>
         <title>Laporan Laba Rugi - ${dbState.branding.nama_klinik}</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 30px; color: #111; line-height: 1.4; font-size: 11px; }
+          body { font-family: Arial, sans-serif; padding: 24px 30px; color: #111; line-height: 1.4; font-size: 11px; }
+          .toolbar { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px dashed #cbd5e1; }
+          .btn-print { background: #059669; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+          .btn-close { background: #e2e8f0; color: #1e293b; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
           .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 20px; }
           .header h2 { margin: 0; font-size: 18px; text-transform: uppercase; }
           .header p { margin: 2px 0 0; font-size: 11px; color: #444; }
@@ -2365,13 +2356,20 @@
           table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 10px; }
           th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; }
           th { background: #e2e8f0; font-weight: bold; text-transform: uppercase; font-size: 9px; }
+          .total-row td { background: #f0fdf4; font-weight: bold; border-top: 2px solid #333; font-size: 10.5px; }
           .section-title { font-size: 12px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; text-transform: uppercase; }
+          .note-box { font-size: 9.5px; color: #475569; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 10px; margin-bottom: 18px; }
           .footer-sig { margin-top: 40px; display: flex; justify-content: space-between; page-break-inside: avoid; }
           .sig-box { text-align: center; width: 200px; }
           .sig-line { margin-top: 50px; border-top: 1px solid #000; font-weight: bold; }
+          @media print { .toolbar { display: none; } body { padding: 10px; } }
         </style>
       </head>
       <body>
+        <div class="toolbar">
+          <button class="btn-print" onclick="window.print()">Simpan PDF / Cetak A4</button>
+          <button class="btn-close" onclick="window.close()">Tutup</button>
+        </div>
         <div class="header">
           ${logoHtml}
           <h2>${dbState.branding.nama_klinik}</h2>
@@ -2379,7 +2377,7 @@
         </div>
 
         <div style="text-align: center;">
-          <div class="period-badge">LAPORAN LABA RUGI KLINIK (PROFIT & LOSS STATEMENT)<br><span style="font-size:10px; font-weight:normal;">${periodLabel}</span></div>
+          <div class="period-badge">LAPORAN LABA RUGI KLINIK (PROFIT &amp; LOSS STATEMENT)<br><span style="font-size:10px; font-weight:normal;">${periodLabel}</span></div>
         </div>
 
         <table class="pnl-table">
@@ -2418,52 +2416,14 @@
           </tr>
         </table>
 
-        <div class="section-title">Rekapitulasi Penjualan BHP &amp; Dressing (RM &amp; Penjualan Langsung)</div>
+        <div class="note-box">
+          <b>Catatan:</b> Rincian penjualan per item BHP, Dressing, dan Produk Retail/Apotek disajikan terpisah pada tombol <b>Cetak BHP &amp; Retail (A4)</b> agar laporan Laba Rugi ringkas dan tidak duplikat.
+        </div>
+
+        <div class="section-title">Epidemiologi Sebaran Kasus Luka &amp; Kontribusi Omzet</div>
         <table>
           <thead>
-            <tr><th>No</th><th>Nama Item BHP / Dressing</th><th style="text-align:center;">Qty RM</th><th style="text-align:center;">Qty Langsung</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
-          </thead>
-          <tbody>
-    `;
-
-    const bhpList = Object.values(bhpSummary).sort((a, b) => b.omzet - a.omzet);
-    if (bhpList.length === 0) {
-      content += `<tr><td colspan="7" style="text-align:center;color:#666;">Tidak ada transaksi BHP / Dressing pada periode ini.</td></tr>`;
-    } else {
-      bhpList.forEach((b, idx) => {
-        content += `<tr><td>${idx + 1}</td><td>${b.name}</td><td style="text-align:center;">${b.qtyRm}</td><td style="text-align:center;">${b.qtyLangsung}</td><td style="text-align:right;">Rp ${Math.round(b.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(b.omzet - b.hpp).toLocaleString('id-ID')}</td></tr>`;
-      });
-    }
-
-    content += `
-          </tbody>
-        </table>
-
-        <div class="section-title">Rekapitulasi Penjualan Produk Retail / Apotek</div>
-        <table>
-          <thead>
-            <tr><th>No</th><th>Nama Produk Retail</th><th style="text-align:center;">Qty Terjual</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
-          </thead>
-          <tbody>
-    `;
-
-    const retailList = Object.values(retailSummary).sort((a, b) => b.omzet - a.omzet);
-    if (retailList.length === 0) {
-      content += `<tr><td colspan="6" style="text-align:center;color:#666;">Tidak ada transaksi Retail pada periode ini.</td></tr>`;
-    } else {
-      retailList.forEach((r, idx) => {
-        content += `<tr><td>${idx + 1}</td><td>${r.name}</td><td style="text-align:center;">${r.qty}</td><td style="text-align:right;">Rp ${Math.round(r.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(r.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(r.omzet - r.hpp).toLocaleString('id-ID')}</td></tr>`;
-      });
-    }
-
-    content += `
-          </tbody>
-        </table>
-
-        <div class="section-title">Epidemiologi Sebaran Kasus Luka</div>
-        <table>
-          <thead>
-            <tr><th>No</th><th>Jenis Luka / Diagnosis</th><th style="text-align:center;">Jumlah Kasus</th><th style="text-align:right;">Total Omzet</th></tr>
+            <tr><th style="width:32px;text-align:center;">No</th><th>Jenis Luka / Diagnosis</th><th style="text-align:center;width:110px;">Jumlah Kasus</th><th style="text-align:right;width:150px;">Total Omzet</th></tr>
           </thead>
           <tbody>
     `;
@@ -2494,15 +2454,28 @@
     });
     
     let idxL = 1;
+    let totalKasusAll = 0;
+    let totalOmzetEpidAll = 0;
     dbState.luka.forEach(l => {
-      content += `<tr><td>${idxL++}</td><td>${l.nama_luka}</td><td style="text-align:center;">${woundDt[l.nama_luka]?.c || 0}</td><td style="text-align:right;">Rp ${Math.round(woundDt[l.nama_luka]?.o || 0).toLocaleString('id-ID')}</td></tr>`;
+      const cVal = woundDt[l.nama_luka]?.c || 0;
+      const oVal = woundDt[l.nama_luka]?.o || 0;
+      totalKasusAll += cVal;
+      totalOmzetEpidAll += oVal;
+      content += `<tr><td style="text-align:center;">${idxL++}</td><td>${l.nama_luka}</td><td style="text-align:center;">${cVal}</td><td style="text-align:right;">Rp ${Math.round(oVal).toLocaleString('id-ID')}</td></tr>`;
     });
 
     if (ritelBebasOmzet > 0 || ritelBebasCase > 0) {
-      content += `<tr><td>${idxL++}</td><td style="font-weight:bold;">Penjualan Ritel / Bebas (Tanpa Diagnosis Luka)</td><td style="text-align:center; font-weight:bold;">${ritelBebasCase}</td><td style="text-align:right; font-weight:bold;">Rp ${Math.round(ritelBebasOmzet).toLocaleString('id-ID')}</td></tr>`;
+      totalKasusAll += ritelBebasCase;
+      totalOmzetEpidAll += ritelBebasOmzet;
+      content += `<tr><td style="text-align:center;">${idxL++}</td><td style="font-weight:bold;">Penjualan Ritel / Bebas (Tanpa Diagnosis Luka)</td><td style="text-align:center; font-weight:bold;">${ritelBebasCase}</td><td style="text-align:right; font-weight:bold;">Rp ${Math.round(ritelBebasOmzet).toLocaleString('id-ID')}</td></tr>`;
     }
 
     content += `
+            <tr class="total-row">
+              <td colspan="2" style="text-align:right;">TOTAL KESELURUHAN</td>
+              <td style="text-align:center;">${totalKasusAll}</td>
+              <td style="text-align:right;">Rp ${Math.round(totalOmzetEpidAll).toLocaleString('id-ID')}</td>
+            </tr>
           </tbody>
         </table>
 
@@ -2522,7 +2495,6 @@
 
     w.document.write(content);
     w.document.close();
-    w.print();
   }
 
   function exportLaporanBhpRetailPDF() {
@@ -2533,7 +2505,9 @@
     const periodLabel = preset === 'semua' ? 'Semua Periode Transaksi' : `Periode: ${tglMulai} s/d ${tglAkhir}`;
 
     let omzetBhpRm = 0, omzetBhpLangsung = 0, hppBhpTotal = 0;
-    let omzetRetailTotal = 0, hppRetailTotal = 0;
+    let qtyBhpRmTotal = 0, qtyBhpLangsungTotal = 0;
+    let omzetRetailTotal = 0, hppRetailTotal = 0, qtyRetailTotal = 0;
+    let directDiskonTotal = 0, directBayarTotal = 0;
     const bhpItems = {};
     const retailItems = {};
     const directLogs = [];
@@ -2558,6 +2532,7 @@
         if (i.type === 'retail') {
           omzetRetailTotal += lineTotal;
           hppRetailTotal += lineHpp;
+          qtyRetailTotal += qty;
           if (!retailItems[key]) retailItems[key] = { name: key, qty: 0, omzet: 0, hpp: 0 };
           retailItems[key].qty += qty;
           retailItems[key].omzet += lineTotal;
@@ -2568,12 +2543,14 @@
           if (!bhpItems[key]) bhpItems[key] = { name: key, kategori: (i.type || 'BHP').toUpperCase(), qtyRm: 0, qtyLangsung: 0, omzetRm: 0, omzetLangsung: 0, hpp: 0 };
           if (isDirectSales) {
             omzetBhpLangsung += lineTotal;
+            qtyBhpLangsungTotal += qty;
             bhpItems[key].qtyLangsung += qty;
             bhpItems[key].omzetLangsung += lineTotal;
             hasBhpDirect = true;
             directItemNames.push(`${key} (x${qty})`);
           } else {
             omzetBhpRm += lineTotal;
+            qtyBhpRmTotal += qty;
             bhpItems[key].qtyRm += qty;
             bhpItems[key].omzetRm += lineTotal;
           }
@@ -2583,31 +2560,42 @@
 
       if (isDirectSales && directItemNames.length > 0) {
         let jenis = hasBhpDirect && hasRetailDirect ? 'Campuran BHP & Retail' : (hasBhpDirect ? 'Penjualan BHP Langsung' : 'Penjualan Retail');
+        const dsk = pCN(vO.diskon);
+        const tot = pCN(vO.grand_total);
+        directDiskonTotal += dsk;
+        directBayarTotal += tot;
         directLogs.push({
           tanggal: normalizeDateString(vO.tanggal),
           id: vO.id_kunjungan,
           jenis: jenis,
           items: directItemNames.join(', '),
-          diskon: pCN(vO.diskon),
-          total: pCN(vO.grand_total)
+          diskon: dsk,
+          total: tot
         });
       }
     });
 
     const omzetBhpTotal = omzetBhpRm + omzetBhpLangsung;
+    const labaBhpTotal = omzetBhpTotal - hppBhpTotal;
+    const labaRetailTotal = omzetRetailTotal - hppRetailTotal;
+    const totalQtyBarang = qtyBhpRmTotal + qtyBhpLangsungTotal + qtyRetailTotal;
     const totalOmzetBarang = omzetBhpTotal + omzetRetailTotal;
     const totalHppBarang = hppBhpTotal + hppRetailTotal;
     const totalLabaBarang = totalOmzetBarang - totalHppBarang;
 
     const w = window.open('', '_blank');
+    if (!w) return showToast("Popup diblokir browser! Izinkan popup untuk cetak PDF.", false);
     let logoHtml = dbState.branding.logo_url ? `<img src="${convertToDirectDriveLink(dbState.branding.logo_url)}" style="max-height: 50px; margin-bottom: 8px;">` : '';
 
     let content = `
       <html>
       <head>
-        <title>Laporan Penjualan BHP & Retail - ${dbState.branding.nama_klinik}</title>
+        <title>Laporan Penjualan BHP &amp; Retail - ${dbState.branding.nama_klinik}</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 30px; color: #111; line-height: 1.4; font-size: 11px; }
+          body { font-family: Arial, sans-serif; padding: 24px 30px; color: #111; line-height: 1.4; font-size: 11px; }
+          .toolbar { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px dashed #cbd5e1; }
+          .btn-print { background: #059669; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+          .btn-close { background: #e2e8f0; color: #1e293b; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
           .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 18px; }
           .header h2 { margin: 0; font-size: 18px; text-transform: uppercase; }
           .header p { margin: 2px 0 0; font-size: 11px; color: #444; }
@@ -2620,13 +2608,20 @@
           table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 10px; }
           th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; }
           th { background: #e2e8f0; font-weight: bold; text-transform: uppercase; font-size: 9px; }
+          .total-row td { background: #f0fdf4; font-weight: bold; border-top: 2px solid #333; font-size: 10.5px; }
+          .grand-row td { background: #10b981; color: #fff; font-weight: bold; font-size: 11px; }
           .section-title { font-size: 12px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; text-transform: uppercase; }
           .footer-sig { margin-top: 35px; display: flex; justify-content: space-between; page-break-inside: avoid; }
           .sig-box { text-align: center; width: 200px; }
           .sig-line { margin-top: 50px; border-top: 1px solid #000; font-weight: bold; }
+          @media print { .toolbar { display: none; } body { padding: 10px; } }
         </style>
       </head>
       <body>
+        <div class="toolbar">
+          <button class="btn-print" onclick="window.print()">Simpan PDF / Cetak A4</button>
+          <button class="btn-close" onclick="window.close()">Tutup</button>
+        </div>
         <div class="header">
           ${logoHtml}
           <h2>${dbState.branding.nama_klinik}</h2>
@@ -2658,7 +2653,7 @@
         <div class="section-title">1. Rekapitulasi Penjualan Item BHP &amp; Dressing</div>
         <table>
           <thead>
-            <tr><th>No</th><th>Nama Item</th><th>Kat</th><th style="text-align:center;">Qty RM</th><th style="text-align:center;">Qty Langsung</th><th style="text-align:right;">Omzet RM</th><th style="text-align:right;">Omzet Langsung</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
+            <tr><th style="text-align:center;">No</th><th>Nama Item</th><th>Kat</th><th style="text-align:center;">Qty RM</th><th style="text-align:center;">Qty Langsung</th><th style="text-align:right;">Omzet RM</th><th style="text-align:right;">Omzet Langsung</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
           </thead>
           <tbody>
     `;
@@ -2669,8 +2664,9 @@
     } else {
       bhpArr.forEach((b, idx) => {
         const totO = b.omzetRm + b.omzetLangsung;
-        content += `<tr><td>${idx + 1}</td><td>${b.name}</td><td>${b.kategori}</td><td style="text-align:center;">${b.qtyRm}</td><td style="text-align:center;">${b.qtyLangsung}</td><td style="text-align:right;">Rp ${Math.round(b.omzetRm).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.omzetLangsung).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(totO - b.hpp).toLocaleString('id-ID')}</td></tr>`;
+        content += `<tr><td style="text-align:center;">${idx + 1}</td><td>${b.name}</td><td>${b.kategori}</td><td style="text-align:center;">${b.qtyRm}</td><td style="text-align:center;">${b.qtyLangsung}</td><td style="text-align:right;">Rp ${Math.round(b.omzetRm).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.omzetLangsung).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(totO - b.hpp).toLocaleString('id-ID')}</td></tr>`;
       });
+      content += `<tr class="total-row"><td colspan="3" style="text-align:right;">TOTAL BHP &amp; DRESSING</td><td style="text-align:center;">${qtyBhpRmTotal}</td><td style="text-align:center;">${qtyBhpLangsungTotal}</td><td style="text-align:right;">Rp ${Math.round(omzetBhpRm).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(omzetBhpLangsung).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(hppBhpTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(labaBhpTotal).toLocaleString('id-ID')}</td></tr>`;
     }
 
     content += `
@@ -2680,7 +2676,7 @@
         <div class="section-title">2. Rekapitulasi Penjualan Produk Retail / Apotek</div>
         <table>
           <thead>
-            <tr><th>No</th><th>Nama Produk Retail</th><th style="text-align:center;">Qty Terjual</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
+            <tr><th style="text-align:center;">No</th><th>Nama Produk Retail</th><th style="text-align:center;">Qty Terjual</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
           </thead>
           <tbody>
     `;
@@ -2690,8 +2686,9 @@
       content += `<tr><td colspan="6" style="text-align:center;color:#666;">Belum ada penjualan produk Retail pada periode ini.</td></tr>`;
     } else {
       retArr.forEach((r, idx) => {
-        content += `<tr><td>${idx + 1}</td><td>${r.name}</td><td style="text-align:center;">${r.qty}</td><td style="text-align:right;">Rp ${Math.round(r.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(r.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(r.omzet - r.hpp).toLocaleString('id-ID')}</td></tr>`;
+        content += `<tr><td style="text-align:center;">${idx + 1}</td><td>${r.name}</td><td style="text-align:center;">${r.qty}</td><td style="text-align:right;">Rp ${Math.round(r.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(r.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(r.omzet - r.hpp).toLocaleString('id-ID')}</td></tr>`;
       });
+      content += `<tr class="total-row"><td colspan="2" style="text-align:right;">TOTAL RETAIL / APOTEK</td><td style="text-align:center;">${qtyRetailTotal}</td><td style="text-align:right;">Rp ${Math.round(omzetRetailTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(hppRetailTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(labaRetailTotal).toLocaleString('id-ID')}</td></tr>`;
     }
 
     content += `
@@ -2701,7 +2698,7 @@
         <div class="section-title">3. Riwayat Transaksi Penjualan Langsung Kasir (Non-RM / Bebas)</div>
         <table>
           <thead>
-            <tr><th>No</th><th>Tanggal</th><th>ID Transaksi</th><th>Jenis Transaksi</th><th>Daftar Item</th><th style="text-align:right;">Diskon</th><th style="text-align:right;">Total Bayar</th></tr>
+            <tr><th style="text-align:center;">No</th><th>Tanggal</th><th>ID Transaksi</th><th>Jenis Transaksi</th><th>Daftar Item</th><th style="text-align:right;">Diskon</th><th style="text-align:right;">Total Bayar</th></tr>
           </thead>
           <tbody>
     `;
@@ -2710,11 +2707,30 @@
       content += `<tr><td colspan="7" style="text-align:center;color:#666;">Tidak ada transaksi penjualan langsung kasir pada periode ini.</td></tr>`;
     } else {
       directLogs.forEach((log, idx) => {
-        content += `<tr><td>${idx + 1}</td><td>${log.tanggal}</td><td>${log.id}</td><td>${log.jenis}</td><td>${log.items}</td><td style="text-align:right;">Rp ${Math.round(log.diskon).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(log.total).toLocaleString('id-ID')}</td></tr>`;
+        content += `<tr><td style="text-align:center;">${idx + 1}</td><td>${log.tanggal}</td><td>${log.id}</td><td>${log.jenis}</td><td>${log.items}</td><td style="text-align:right;">Rp ${Math.round(log.diskon).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(log.total).toLocaleString('id-ID')}</td></tr>`;
       });
+      content += `<tr class="total-row"><td colspan="5" style="text-align:right;">TOTAL PENJUALAN LANGSUNG (${directLogs.length} Transaksi)</td><td style="text-align:right;">Rp ${Math.round(directDiskonTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(directBayarTotal).toLocaleString('id-ID')}</td></tr>`;
     }
 
     content += `
+          </tbody>
+        </table>
+
+        <div class="section-title">4. Ringkasan Total Keseluruhan (BHP, Dressing &amp; Retail)</div>
+        <table>
+          <thead>
+            <tr><th>Kategori Penjualan</th><th style="text-align:center;">Total Qty</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Total Laba Kotor</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>BHP &amp; Dressing (RM + Langsung)</td><td style="text-align:center;">${qtyBhpRmTotal + qtyBhpLangsungTotal}</td><td style="text-align:right;">Rp ${Math.round(omzetBhpTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(hppBhpTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(labaBhpTotal).toLocaleString('id-ID')}</td></tr>
+            <tr><td>Produk Retail / Apotek</td><td style="text-align:center;">${qtyRetailTotal}</td><td style="text-align:right;">Rp ${Math.round(omzetRetailTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(hppRetailTotal).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(labaRetailTotal).toLocaleString('id-ID')}</td></tr>
+            <tr class="grand-row">
+              <td>TOTAL KESELURUHAN (NON-TINDAKAN)</td>
+              <td style="text-align:center;">${totalQtyBarang}</td>
+              <td style="text-align:right;">Rp ${Math.round(totalOmzetBarang).toLocaleString('id-ID')}</td>
+              <td style="text-align:right;">Rp ${Math.round(totalHppBarang).toLocaleString('id-ID')}</td>
+              <td style="text-align:right;">Rp ${Math.round(totalLabaBarang).toLocaleString('id-ID')}</td>
+            </tr>
           </tbody>
         </table>
 
@@ -2734,7 +2750,6 @@
 
     w.document.write(content);
     w.document.close();
-    w.print();
   }
 
   function printReport(id) {
