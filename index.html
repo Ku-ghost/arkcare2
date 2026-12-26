@@ -57,6 +57,8 @@
     ::-webkit-scrollbar-track{background:#01140e;}
     ::-webkit-scrollbar-thumb{background:#059669;border-radius:3px;}
     ::-webkit-scrollbar-thumb:hover{background:#00f3ff;}
+    #tab-master .overflow-x-auto{max-height:510px;overflow-y:auto;align-self:start;}
+    #tab-master .overflow-x-auto thead th{position:sticky;top:0;z-index:10;background-color:#011c14;}
   </style>
 </head>
 <body class="relative min-h-screen pb-28 sm:pb-6 flex flex-col overflow-x-hidden">
@@ -112,11 +114,11 @@
   <div id="modal-operasional-expense" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md hidden">
     <div class="bg-[#011c14]/95 border-2 border-yellow-500/40 rounded-3xl max-w-sm w-full p-6 shadow-[0_0_40px_rgba(250,204,21,0.2)] backdrop-blur-xl">
       <h3 class="text-sm font-black text-white mb-2 flex items-center gap-2 text-glow"><i data-lucide="dollar-sign" class="text-yellow-400 w-5 h-5"></i> Tambah Biaya Operasional</h3>
-      <p class="text-[11px] text-eco-100/70 mb-4">Catat biaya operasional klinik (Listrik, Air, Sewa, Gaji Karyawan, Dll) untuk memotong Laba Bersih.</p>
+      <p class="text-[11px] text-eco-100/70 mb-4">Catat biaya operasional klinik (Listrik, Air, Sewa, Bonus/Lembur, Dll). <span class="text-emerald-400 font-bold">Gaji Pokok otomatis dari Master SDM.</span></p>
       <form onsubmit="handleSavePengeluaranLain(event)" class="space-y-3">
         <div><label class="lbl">Tanggal Pengeluaran</label><input type="date" id="exp-tanggal" required class="inp"></div>
-        <div><label class="lbl">Kategori Biaya</label><select id="exp-kategori" class="inp"><option value="Listrik & Air">Listrik & Air</option><option value="Sewa Tempat">Sewa Tempat / Gedung</option><option value="Internet & Wifi">Internet & Telepon</option><option value="Kebersihan & Sampah">Kebersihan & Sampah Medis</option><option value="Gaji Karyawan">Gaji & Upah Karyawan</option><option value="Lain-Lain">Pengeluaran Operasional Lain</option></select></div>
-        <div><label class="lbl">Deskripsi / Keterangan</label><input type="text" id="exp-deskripsi" required placeholder="Cth: Bayar Gaji Staf / Listrik Bulan Ini" class="inp"></div>
+        <div><label class="lbl">Kategori / Jenis Beban (Bebas)</label><input type="text" id="exp-kategori" list="ops-kategori-list" required placeholder="Ketik bebas / pilih saran..." class="inp"></div>
+        <div><label class="lbl">Deskripsi / Keterangan</label><input type="text" id="exp-deskripsi" required placeholder="Cth: Bayar Listrik / Bonus Staf Bulan Ini" class="inp"></div>
         <div><label class="lbl">Nominal Biaya (Rp)</label><input type="number" id="exp-nominal" required placeholder="0" class="inp font-mono font-bold text-yellow-400"></div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeOperasionalExpenseModal()" class="btn-cancel w-auto">Batal</button>
@@ -275,235 +277,155 @@
           <div class="neon-glass-card flex flex-col h-full bg-[#01140e]/50 border-neon-green/30 shadow-lg"><div class="flex justify-between items-center mb-4 border-b border-eco-800 pb-2"><h3 class="text-xs font-black text-white text-glow"><i data-lucide="calculator" class="text-neon-green inline w-4 h-4 mr-1"></i> Finalisasi</h3><span id="kasir-pasien-nama" class="text-xs text-neon-teal font-bold bg-[#010e0a] border border-neon-teal/45 px-2 py-1 rounded text-glow">Pembeli Umum</span></div><div class="flex-1 min-h-[200px] overflow-y-auto mb-4 border border-eco-800/80 rounded-xl bg-[#010c09] p-3 shadow-inner"><table class="w-full text-left border-collapse text-xs"><tbody id="tbody-kasir-cart"></tbody></table></div><div class="grid grid-cols-2 gap-3 mb-4"><div><label class="lbl text-center">Jasa Klinik / Sarana</label><input type="number" id="kasir-jasa-sarana" oninput="calculateKasirTotals()" value="0" class="inp font-mono text-center font-bold disabled:opacity-50 disabled:bg-[#000000]" disabled></div><div><label class="lbl text-center">Diskon Harga</label><input type="number" id="kasir-diskon" oninput="calculateKasirTotals()" value="0" class="inp font-mono text-center font-bold"></div></div><div class="p-4 bg-gradient-to-r from-eco-900 to-[#011c14] border border-eco-500/50 rounded-xl mb-4 flex justify-between items-center shadow-lg"><span class="text-[10px] font-black text-eco-100 uppercase tracking-widest">Total Bayar</span><span id="kasir-grand-total" class="text-xl font-black text-neon-green text-glow font-mono">Rp 0</span></div><div class="grid grid-cols-2 gap-3 text-xs"><button onclick="prosesPembayaranKasir()" class="btn-save bg-gradient-to-b from-neon-teal to-blue-500 border-none text-black h-[42px]"><i data-lucide="check-square" class="inline w-4 h-4"></i> LUNAS</button><button onclick="handleCetakStrukKasir()" class="btn-cancel h-[42px] border-eco-500/50 text-neon-green bg-gradient-to-b from-[#01140e] to-[#010c09] hover:from-eco-900 hover:to-eco-800"><i data-lucide="printer" class="inline w-4 h-4"></i> Cetak Struk</button></div></div>
         </div>
         <div class="xl:col-span-3 space-y-6">
-          <div class="neon-glass-card h-full flex flex-col"><h3 class="text-xs font-black text-white mb-3 border-b border-eco-800 pb-2 text-glow"><i data-lucide="history" class="text-purple-400 inline w-4 h-4 mr-1"></i> Riwayat Kasir</h3><div class="flex-1 overflow-y-auto space-y-2 mb-4 max-h-[350px]" id="kasir-history-list"><p class="text-xs text-eco-500 italic font-semibold">Belum ada transaksi lunas.</p></div><button onclick="downloadLaporanKasir()" class="btn-cancel w-full border-eco-500/50 text-white bg-gradient-to-b from-[#01140e] to-[#010c09] hover:from-eco-900 hover:to-eco-800 mt-auto"><i data-lucide="download" class="w-4 h-4"></i> Laporan Kasir</button></div>
+          <div class="neon-glass-card h-full flex flex-col">
+            <h3 class="text-xs font-black text-white mb-3 border-b border-eco-800 pb-2 text-glow"><i data-lucide="history" class="text-purple-400 inline w-4 h-4 mr-1"></i> Riwayat Kasir</h3>
+            <div class="mb-3">
+              <label class="lbl text-[9px]">Filter Jenis Transaksi &amp; PDF</label>
+              <select id="kasir-history-filter" onchange="renderKasirHistory()" class="inp text-[11px] font-bold border-purple-500/40 bg-[#000000]">
+                <option value="semua">Semua Transaksi Kasir</option>
+                <option value="medis">Layanan Medis (Kunjungan RM)</option>
+                <option value="bhp">Penjualan Langsung BHP / Dressing</option>
+                <option value="retail">Penjualan Retail / Apotek</option>
+              </select>
+            </div>
+            <div class="flex-1 overflow-y-auto space-y-2 mb-4 max-h-[350px]" id="kasir-history-list"><p class="text-xs text-eco-500 italic font-semibold">Belum ada transaksi lunas.</p></div>
+            <button onclick="downloadLaporanKasir()" class="btn-cancel w-full border-eco-500/50 text-neon-teal bg-gradient-to-b from-[#01140e] to-[#010c09] hover:from-eco-900 hover:to-eco-800 mt-auto"><i data-lucide="file-text" class="w-4 h-4 mr-1.5"></i> Laporan Kasir (PDF)</button>
+          </div>
         </div>
       </div>
     </div>
 
     <div id="tab-pelaporan" class="tab-content space-y-6 hidden">
-      <div class="neon-glass-card p-4 bg-gradient-to-r from-[#011c14] to-[#01140e] border-neon-teal/40 flex flex-col md:flex-row justify-between items-center gap-4">
-        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div class="flex items-center gap-2">
-            <i data-lucide="calendar" class="w-4 h-4 text-neon-teal"></i>
-            <span class="text-xs font-black text-white uppercase tracking-wider text-glow">Periode Laporan:</span>
-          </div>
-          <select id="dash-filter-preset" onchange="applyDatePresetFilter()" class="inp w-auto text-[11px] font-bold border-neon-teal/50 bg-[#000000]">
-            <option value="semua">Semua Waktu</option>
+      <div class="neon-glass-card flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-purple-500/30">
+        <div>
+          <h2 class="text-sm font-black text-white flex items-center gap-2 text-glow"><i data-lucide="bar-chart-3" class="text-purple-400 w-5 h-5"></i> Dashboard Keuangan &amp; Analitik Klinik</h2>
+          <p class="text-[11px] text-eco-100/70 font-semibold mt-0.5">Rekapitulasi Laba Rugi (Netto), HPP, Beban Operasional, dan Epidemiologi Luka.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+          <select id="dash-filter-preset" onchange="applyDatePresetFilter()" class="inp w-auto text-xs font-bold border-purple-400/50 bg-[#000000] text-neon-teal">
+            <option value="bulan_ini">Bulan Ini</option>
             <option value="hari_ini">Hari Ini</option>
-            <option value="bulan_ini" selected>Bulan Ini</option>
             <option value="tahun_ini">Tahun Ini</option>
+            <option value="semua">Semua Waktu</option>
             <option value="custom">Custom Tanggal</option>
           </select>
-          <div id="custom-date-container" class="hidden flex items-center gap-2">
+          <div id="custom-date-container" class="hidden flex items-center gap-1.5">
             <input type="date" id="dash-tgl-mulai" onchange="renderPelaporanTab()" class="inp w-auto font-mono text-[11px]">
             <span class="text-xs text-eco-500 font-bold">s/d</span>
             <input type="date" id="dash-tgl-akhir" onchange="renderPelaporanTab()" class="inp w-auto font-mono text-[11px]">
           </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-          <button onclick="openOperasionalExpenseModal()" class="btn-save w-full md:w-auto px-4 bg-gradient-to-r from-yellow-500 to-amber-600 text-black border-none font-black text-xs tracking-wider shadow-md active:scale-95 cursor-pointer">
-            <i data-lucide="plus-circle" class="w-4 h-4 font-bold"></i> + Beban Operasional
-          </button>
-          <button onclick="exportPelaporanPDF()" class="btn-save w-full md:w-auto px-5 bg-gradient-to-r from-neon-teal to-emerald-500 text-black border-none font-black text-xs tracking-wider shadow-[0_0_15px_rgba(0,243,255,0.3)] active:scale-95 cursor-pointer">
-            <i data-lucide="file-text" class="w-4 h-4 font-bold"></i> Cetak Laporan Laba Rugi (A4)
-          </button>
+          <button onclick="openOperasionalExpenseModal()" class="px-3.5 py-2 bg-gradient-to-r from-yellow-500 to-amber-600 text-black font-black text-[11px] rounded-lg shadow flex items-center gap-1.5 cursor-pointer hover:from-yellow-400 hover:to-amber-500"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> + Beban Operasional</button>
+          <button onclick="exportPelaporanPDF()" class="px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-black font-black text-[11px] rounded-lg shadow flex items-center gap-1.5 cursor-pointer hover:from-emerald-400 hover:to-teal-500"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Laba Rugi (A4)</button>
+          <button onclick="exportLaporanBhpRetailPDF()" class="px-3.5 py-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-black font-black text-[11px] rounded-lg shadow flex items-center gap-1.5 cursor-pointer hover:from-blue-400 hover:to-cyan-400"><i data-lucide="package" class="w-3.5 h-3.5"></i> Cetak BHP &amp; Retail (A4)</button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="neon-glass-card p-4 flex flex-col justify-between h-36 border-neon-green/40 shadow-[0_0_15px_rgba(57,255,20,0.15)] bg-gradient-to-br from-[#01140e] to-[#010c09]">
-          <div class="flex justify-between items-start">
-            <span class="text-[10px] font-black uppercase text-neon-green tracking-wider text-glow">Total Omzet Klinik</span>
-            <div class="p-1.5 bg-eco-950 rounded-lg text-neon-green"><i data-lucide="wallet" class="w-4 h-4"></i></div>
-          </div>
-          <div>
-            <div id="dash-omzet" class="text-xl font-black text-neon-green font-mono text-glow">Rp 0</div>
-            <div class="text-[9px] text-eco-400 font-semibold mt-1">* Total Penerimaan Kasir Lunas</div>
-          </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="neon-glass-card p-4 flex flex-col justify-between h-36 border-neon-teal/40">
+          <div class="flex justify-between items-center"><span class="text-[10px] font-black text-neon-teal uppercase tracking-wider">1. Total Omzet (Netto)</span><i data-lucide="wallet" class="w-4 h-4 text-neon-teal"></i></div>
+          <div id="dash-omzet" class="text-2xl font-black text-white font-mono text-glow">Rp 0</div>
+          <div class="text-[10px] text-eco-100/70 font-semibold">Pendapatan lunas setelah diskon</div>
         </div>
-
-        <div id="card-laba-bersih" class="neon-glass-card p-4 flex flex-col justify-between h-36 border-emerald-400/50 shadow-[0_0_20px_rgba(16,185,129,0.25)] bg-gradient-to-br from-[#022c20] to-[#01140e]">
-          <div class="flex justify-between items-start">
-            <span class="text-[10px] font-black uppercase text-emerald-300 tracking-wider text-glow">LABA BERSIH (NET PROFIT)</span>
-            <div class="p-1.5 bg-eco-950 rounded-lg text-emerald-400"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
-          </div>
-          <div>
-            <div id="dash-laba-bersih" class="text-2xl font-black text-emerald-300 font-mono text-glow">Rp 0</div>
-            <div id="dash-margin-laba" class="text-[10px] text-emerald-400 font-bold mt-1">Margin Laba Bersih: 0%</div>
-          </div>
+        <div class="neon-glass-card p-4 flex flex-col justify-between h-36 border-red-500/30">
+          <div class="flex justify-between items-center"><span class="text-[10px] font-black text-red-400 uppercase tracking-wider">2. Total HPP (Modal)</span><i data-lucide="layers" class="w-4 h-4 text-red-400"></i></div>
+          <div id="dash-total-hpp-top" class="text-2xl font-black text-red-400 font-mono text-glow">Rp 0</div>
+          <div id="dash-hpp-subtext" class="text-[10px] text-eco-100/80">BHP: Rp 0 | Ritel: Rp 0</div>
         </div>
-
-        <div class="neon-glass-card p-4 flex flex-col justify-between h-36">
-          <div class="flex justify-between items-start">
-            <span class="text-[10px] font-bold uppercase text-red-400 tracking-wider text-glow">Total HPP (Modal Barang)</span>
-            <div class="p-1.5 bg-eco-950 rounded-lg text-red-400"><i data-lucide="package" class="w-4 h-4"></i></div>
-          </div>
-          <div>
-            <div id="dash-total-hpp-top" class="text-xl font-bold text-white font-mono text-glow">Rp 0</div>
-            <div id="dash-hpp-subtext" class="text-[9px] font-semibold mt-1 flex flex-wrap gap-1">
-              <span class="text-red-400 font-bold">Bahan: Rp 0</span>
-              <span class="text-eco-500">|</span>
-              <span class="text-yellow-400 font-bold">Retail: Rp 0</span>
-            </div>
-          </div>
+        <div class="neon-glass-card p-4 flex flex-col justify-between h-36 border-amber-500/30">
+          <div class="flex justify-between items-center"><span class="text-[10px] font-black text-amber-400 uppercase tracking-wider">3. Total Beban Ops</span><i data-lucide="receipt" class="w-4 h-4 text-amber-400"></i></div>
+          <div id="dash-beban-top" class="text-2xl font-black text-amber-400 font-mono text-glow">Rp 0</div>
+          <div id="dash-beban-subtext" class="text-[10px] text-eco-100/80">Gaji: Rp 0 | Komisi: Rp 0 | Ops: Rp 0</div>
         </div>
-
-        <div class="neon-glass-card p-4 flex flex-col justify-between h-36">
-          <div class="flex justify-between items-start">
-            <span class="text-[10px] font-bold uppercase text-yellow-500 tracking-wider text-glow">Total Beban Operasional</span>
-            <div class="p-1.5 bg-eco-950 rounded-lg text-yellow-500"><i data-lucide="receipt" class="w-4 h-4"></i></div>
-          </div>
-          <div>
-            <div id="dash-beban-top" class="text-xl font-bold text-white font-mono text-glow">Rp 0</div>
-            <div id="dash-beban-subtext" class="text-[9px] font-semibold mt-1 flex flex-wrap gap-1">
-              <span class="text-purple-300 font-bold">Komisi: Rp 0</span>
-              <span class="text-eco-500">|</span>
-              <span class="text-amber-400 font-bold">Ops: Rp 0</span>
-            </div>
-          </div>
+        <div id="card-laba-bersih" class="neon-glass-card p-4 flex flex-col justify-between h-36 border-emerald-400/50 bg-gradient-to-br from-[#022c20] to-[#01140e]">
+          <div class="flex justify-between items-center"><span class="text-[10px] font-black text-emerald-300 uppercase tracking-wider">4. Laba Bersih</span><i data-lucide="trending-up" class="w-4 h-4 text-emerald-300"></i></div>
+          <div id="dash-laba-bersih" class="text-2xl font-black text-emerald-300 font-mono text-glow">Rp 0</div>
+          <div id="dash-margin-laba" class="text-[10px] text-eco-100/80 font-bold">Margin: 0% | Laba Kotor: Rp 0</div>
         </div>
       </div>
 
-      <div class="neon-glass-card p-5 border-emerald-500/30 bg-gradient-to-br from-[#011c14] to-[#010e0a]">
-        <div class="flex justify-between items-center mb-4 border-b border-eco-800/80 pb-2">
-          <h3 class="text-xs font-black text-white flex items-center gap-2 text-glow">
-            <i data-lucide="pie-chart" class="text-neon-green w-4 h-4"></i> Rangkuman Laba Rugi Klinik (Sesuai Rekap Sheet Laporan Laba)
-          </h3>
-          <span class="text-[10px] font-bold text-eco-400 bg-eco-950 px-2 py-1 rounded border border-eco-800">Sinkron Rekap Sheet & Vol. Barang</span>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="neon-glass-inner p-4 flex flex-col justify-between">
+          <span class="text-[10px] font-black text-eco-500 uppercase tracking-wider">Omzet Jasa &amp; Tindakan (Bruto)</span>
+          <div id="pnl-omzet-jasa" class="text-lg font-black text-white font-mono mt-1">Rp 0</div>
+          <div class="text-[10px] text-eco-100/60 mt-1">Tindakan Medis &amp; Jasa Sarana</div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-          <div class="p-3 rounded-xl bg-[#010c09] border border-eco-800/80 space-y-1">
-            <span class="text-[10px] text-neon-teal font-bold uppercase block">1. Total Omzet Jasa</span>
-            <div id="pnl-omzet-jasa" class="text-base font-black text-neon-teal font-mono">Rp 0</div>
-            <span class="text-[9px] text-eco-500 block">Tindakan Medis &amp; Sarana</span>
-          </div>
-          <div class="p-3 rounded-xl bg-[#010c09] border border-eco-800/80 space-y-1">
-            <span class="text-[10px] text-yellow-400 font-bold uppercase block">2. Total Omzet Ritel/BHP</span>
-            <div id="pnl-omzet-retail" class="text-base font-black text-yellow-400 font-mono">Rp 0</div>
-            <span id="pnl-detail-retail" class="text-[9px] text-eco-500 block">Penjualan Barang &amp; Alkes</span>
-          </div>
-          <div class="p-3 rounded-xl bg-[#010c09] border border-eco-800/80 space-y-1">
-            <span class="text-[10px] text-red-400 font-bold uppercase block">3. Total HPP (Modal Barang)</span>
-            <div id="pnl-total-hpp" class="text-base font-black text-red-400 font-mono">Rp 0</div>
-            <span id="pnl-detail-hpp" class="text-[9px] text-eco-500 block">Bahan: Rp 0 | Retail: Rp 0</span>
-          </div>
-          <div class="p-3 rounded-xl bg-[#010c09] border border-eco-800/80 space-y-1">
-            <span class="text-[10px] text-emerald-400 font-bold uppercase block">4. Laba Kotor (Gross Profit)</span>
-            <div id="pnl-gross-profit" class="text-base font-black text-emerald-400 font-mono">Rp 0</div>
-            <span class="text-[9px] text-eco-500 block">Total Omzet dikurangi HPP</span>
-          </div>
-          <div class="p-3 rounded-xl bg-[#010c09] border border-eco-800/80 space-y-1">
-            <span class="text-[10px] text-purple-400 font-bold uppercase block">5. Vol. Terjual &amp; Diskon</span>
-            <div id="pnl-vol-diskon" class="text-sm font-black text-purple-300 font-mono">0 Item / Rp 0</div>
-            <span id="pnl-detail-tx" class="text-[9px] text-eco-500 block">0 Kunjungan / Transaksi Lunas</span>
-          </div>
+        <div class="neon-glass-inner p-4 flex flex-col justify-between">
+          <span class="text-[10px] font-black text-blue-400 uppercase tracking-wider">Omzet BHP &amp; Dressing (Bruto)</span>
+          <div id="pnl-omzet-bhp" class="text-lg font-black text-blue-300 font-mono mt-1">Rp 0</div>
+          <div id="pnl-detail-bhp" class="text-[10px] text-eco-100/70 mt-1">RM: Rp 0 | Langsung: Rp 0</div>
+        </div>
+        <div class="neon-glass-inner p-4 flex flex-col justify-between">
+          <span class="text-[10px] font-black text-amber-400 uppercase tracking-wider">Omzet Retail / Apotek (Bruto)</span>
+          <div id="pnl-omzet-retail" class="text-lg font-black text-amber-300 font-mono mt-1">Rp 0</div>
+          <div id="pnl-detail-retail" class="text-[10px] text-eco-100/70 mt-1">0 Pcs Terjual | HPP: Rp 0</div>
+        </div>
+        <div class="neon-glass-inner p-4 flex flex-col justify-between">
+          <span class="text-[10px] font-black text-purple-400 uppercase tracking-wider">Volume Item &amp; Diskon</span>
+          <div id="pnl-vol-diskon" class="text-lg font-black text-purple-300 font-mono mt-1">0 Item / Rp 0</div>
+          <div id="pnl-detail-tx" class="text-[10px] text-eco-100/70 mt-1">0 Kunjungan / Transaksi Lunas</div>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 space-y-6">
-          <div class="neon-glass-card p-4 flex flex-col">
-            <h3 class="text-xs font-bold text-white mb-2 flex items-center gap-2 text-glow">
-              <i data-lucide="bar-chart-horizontal" class="text-neon-teal w-4 h-4"></i> Distribusi Kasus
-            </h3>
-            <div class="w-full h-[160px] relative">
-              <canvas id="woundBarChart"></canvas>
+        <div class="neon-glass-card lg:col-span-5 border-red-500/30">
+          <div class="flex justify-between items-center mb-3 border-b border-eco-800 pb-2">
+            <h3 class="text-xs font-black text-red-400 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Peringatan Stok Menipis</h3>
+            <span id="dash-critical-count" class="px-2 py-0.5 rounded-full bg-red-950 text-red-300 text-[10px] font-black border border-red-500/40">0 Items</span>
+          </div>
+          <div id="dash-critical-list" class="max-h-[240px] overflow-y-auto text-xs space-y-1"></div>
+        </div>
+        <div class="neon-glass-card lg:col-span-7">
+          <h3 class="text-xs font-black text-white mb-3 border-b border-eco-800 pb-2 text-glow"><i data-lucide="bar-chart-2" class="w-4 h-4 inline text-neon-green mr-1"></i> Grafik Distribusi Kasus Luka</h3>
+          <div class="h-[240px] w-full relative"><canvas id="woundBarChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="neon-glass-card" id="wound-statistics-report">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3 border-b border-eco-800 pb-2">
+            <h3 class="text-xs font-black text-white text-glow">Epidemiologi Kasus &amp; Omzet</h3>
+            <div class="flex gap-1.5">
+              <button onclick="downloadCSVEpidemiologiUmur()" class="px-2.5 py-1 bg-eco-900 border border-eco-600 text-neon-teal text-[10px] font-bold rounded cursor-pointer">CSV Umur</button>
+              <button onclick="downloadCSVEpidemiologi10Besar()" class="px-2.5 py-1 bg-eco-900 border border-eco-600 text-neon-green text-[10px] font-bold rounded cursor-pointer">CSV 10 Besar</button>
+              <button onclick="printReport('wound-stat')" class="px-2.5 py-1 bg-eco-900 border border-eco-600 text-white text-[10px] font-bold rounded cursor-pointer">Cetak</button>
             </div>
           </div>
-
-          <div class="neon-glass-card flex flex-col p-5">
-            <h3 class="text-xs font-bold text-white mb-3 flex items-center gap-2 text-glow">
-              <i data-lucide="award" class="text-neon-green w-4 h-4"></i> Produktivitas Layanan
-            </h3>
-            <div class="overflow-x-auto overflow-y-auto max-h-[300px] pr-1 pb-2">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr>
-                    <th class="th-cls">Layanan</th>
-                    <th class="th-cls text-center">Frekuensi</th>
-                    <th class="th-cls text-right">Nilai Jasa</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-productivity-services"></tbody>
-              </table>
-            </div>
+          <div class="overflow-x-auto max-h-[280px]">
+            <table class="w-full text-left border-collapse">
+              <thead><tr><th class="th-cls">Diagnosa Luka</th><th class="th-cls text-center">Kasus</th><th class="th-cls text-right">Omzet</th></tr></thead>
+              <tbody id="tbody-wound-stats"></tbody>
+            </table>
           </div>
         </div>
 
-        <div class="lg:col-span-7 space-y-6">
-          <div class="neon-glass-card flex flex-col p-5">
-            <div class="flex justify-between items-center mb-3">
-              <h3 class="text-xs font-bold text-white flex items-center gap-2 text-glow">
-                <i data-lucide="bar-chart-2" class="text-neon-green w-4 h-4"></i> Epidemiologi (Sebaran Kasus)
-              </h3>
-            </div>
-            <div class="overflow-x-auto overflow-y-auto max-h-[220px] pb-2">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr>
-                    <th class="th-cls">Jenis Luka</th>
-                    <th class="th-cls text-center">Jumlah Kasus</th>
-                    <th class="th-cls text-right">Total Omzet</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-wound-stats"></tbody>
-              </table>
-            </div>
-            <div class="mt-3 flex flex-col gap-2 border-t border-eco-800 pt-2.5">
-              <span class="text-[10px] text-eco-500 uppercase font-bold">Laporan Sebaran Kasus:</span>
-              <div class="flex flex-wrap gap-2">
-                <button onclick="downloadCSVEpidemiologiUmur()" class="btn-cancel w-auto border-eco-500/50 text-white bg-gradient-to-b from-[#01140e] to-[#010c09] hover:from-eco-900 hover:to-eco-800">
-                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 mr-1.5"></i> Unduh Umur & Diagnosis
-                </button>
-                <button onclick="downloadCSVEpidemiologi10Besar()" class="btn-cancel w-auto border-eco-500/50 text-neon-green bg-gradient-to-b from-[#01140e] to-[#010c09] hover:from-eco-900 hover:to-eco-800">
-                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 mr-1.5"></i> Unduh 10 Besar Penyakit
-                </button>
-              </div>
-            </div>
+        <div class="neon-glass-card">
+          <h3 class="text-xs font-black text-white mb-3 border-b border-eco-800 pb-2 text-glow">Produktivitas Layanan / Tindakan</h3>
+          <div class="overflow-x-auto max-h-[280px]">
+            <table class="w-full text-left border-collapse">
+              <thead><tr><th class="th-cls">Tindakan</th><th class="th-cls text-center">Jml</th><th class="th-cls text-right">Total Omzet</th></tr></thead>
+              <tbody id="tbody-productivity-services"></tbody>
+            </table>
           </div>
+        </div>
+      </div>
 
-          <div class="neon-glass-card flex flex-col p-5">
-            <div class="flex justify-between items-center mb-3">
-              <h3 class="text-xs font-bold text-white flex items-center gap-2 text-glow">
-                <i data-lucide="dollar-sign" class="text-yellow-500 w-4 h-4"></i> Laporan Gaji & Komisi
-              </h3>
-              <button onclick="printReport('payroll-stat')" class="btn-cancel w-auto h-[32px] px-3 border-eco-500/50 text-neon-green bg-gradient-to-b from-[#01140e] to-[#010c09] hover:from-eco-900 hover:to-eco-800">
-                <i data-lucide="download" class="w-3.5 h-3.5 mr-1.5"></i> Cetak Slip
-              </button>
-            </div>
-            <div id="payroll-statistics-report" class="overflow-x-auto overflow-y-auto max-h-[160px] pb-2">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr>
-                    <th class="th-cls">Nama Karyawan</th>
-                    <th class="th-cls text-right">Gaji Pokok</th>
-                    <th class="th-cls text-right">Komisi</th>
-                    <th class="th-cls text-right font-bold text-neon-green">Total Payout</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-employee-payslips"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="neon-glass-card flex flex-col border-red-900/40 bg-gradient-to-br from-[#1c0101]/40 to-[#010c09] p-4">
-            <div class="flex justify-between items-center mb-2 border-b border-red-900/50 pb-2">
-              <h3 class="text-xs font-bold text-red-400 flex items-center gap-2 text-glow">
-                <i data-lucide="alert-triangle" class="w-4 h-4"></i> Peringatan Stok Menipis (Critical Stock)
-              </h3>
-              <span id="dash-critical-count" class="text-[10px] font-black text-red-400 bg-red-950 px-2 py-0.5 rounded border border-red-800">0 Items</span>
-            </div>
-            <div id="dash-critical-list" class="max-h-[130px] overflow-y-auto pr-1 text-xs">
-              <p class="text-emerald-400 italic text-xs font-bold text-center mt-2">Stok seluruh bahan medik aman.</p>
-            </div>
-          </div>
+      <div class="neon-glass-card" id="payroll-statistics-report">
+        <div class="flex justify-between items-center mb-3 border-b border-eco-800 pb-2">
+          <h3 class="text-xs font-black text-white text-glow">Rekap Gaji &amp; Komisi SDM</h3>
+          <button onclick="printReport('payroll')" class="px-3 py-1 bg-eco-900 border border-eco-600 text-neon-green text-[10px] font-bold rounded cursor-pointer">Cetak Rekap Gaji</button>
+        </div>
+        <div class="overflow-x-auto max-h-[280px]">
+          <table class="w-full text-left border-collapse">
+            <thead><tr><th class="th-cls">Nama Petugas</th><th class="th-cls text-right">Gaji Pokok</th><th class="th-cls text-right">Komisi Jasa</th><th class="th-cls text-right">Total Terima</th></tr></thead>
+            <tbody id="tbody-employee-payslips"></tbody>
+          </table>
         </div>
       </div>
     </div>
 
     <div id="tab-master" class="tab-content space-y-6 hidden">
       <div class="flex flex-wrap border-b border-eco-900 gap-1.5">
-        <button onclick="switchMasterSubTab('sub-sdm')" id="subnav-sdm" class="px-5 py-2.5 text-[11px] font-black tracking-widest bg-[#010c09] border border-transparent text-eco-500 hover:text-white rounded-t-xl transition cursor-pointer">SDM</button>
+        <button onclick="switchMasterSubTab('sub-sdm')" id="subnav-sdm" class="px-5 py-2.5 text-[11px] font-black tracking-widest bg-[#010c09] border border-transparent text-eco-500 hover:text-white rounded-t-xl transition cursor-pointer">SDM &amp; Operasional</button>
         <button onclick="switchMasterSubTab('sub-layanan')" id="subnav-layanan" class="px-5 py-2.5 text-[11px] font-black tracking-widest bg-[#010c09] border border-transparent text-eco-500 hover:text-white rounded-t-xl transition cursor-pointer">Tindakan</button>
         <button onclick="switchMasterSubTab('sub-luka')" id="subnav-luka" class="px-5 py-2.5 text-[11px] font-black tracking-widest bg-[#010c09] border border-transparent text-eco-500 hover:text-white rounded-t-xl transition cursor-pointer">Diagnosa</button>
         <button onclick="switchMasterSubTab('sub-bhpdressing')" id="subnav-bhpdressing" class="px-5 py-2.5 text-[11px] font-black tracking-widest bg-[#010c09] border border-transparent text-eco-500 hover:text-white rounded-t-xl transition cursor-pointer">BHP/Dressing</button>
@@ -513,7 +435,62 @@
         <button onclick="switchMasterSubTab('sub-branding')" id="subnav-branding" class="px-5 py-2.5 text-[11px] font-black tracking-widest bg-[#010c09] border border-transparent text-neon-teal hover:text-white rounded-t-xl transition cursor-pointer"><i data-lucide="radio" class="w-3.5 h-3.5 inline mr-1"></i> Sistem & Akses</button>
       </div>
 
-      <div id="sub-master-sdm" class="sub-tab-content grid grid-cols-1 md:grid-cols-3 gap-6"><div class="neon-glass-card md:col-span-1"><h4 class="text-xs font-bold text-white mb-3">Tambah SDM</h4><form onsubmit="handleSaveSDM(event)" class="space-y-3"><div><label class="lbl">Nama</label><input type="text" id="sdm-nama" required class="inp"></div><div><label class="lbl">Gaji Pokok</label><input type="number" id="sdm-gaji" required class="inp font-mono"></div><div class="flex gap-2"><button type="submit" id="btn-save-sdm" class="btn-save">Simpan</button><button type="button" id="btn-cancel-sdm" onclick="cancelEdit('sdm')" class="btn-cancel hidden w-auto">Batal</button></div></form></div><div class="neon-glass-card md:col-span-2 overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr><th class="th-cls">ID</th><th class="th-cls">Nama</th><th class="th-cls text-right">Gaji Pokok</th><th class="th-cls text-center">Aksi</th></tr></thead><tbody id="tbody-master-sdm"></tbody></table></div></div>
+      <div id="sub-master-sdm" class="sub-tab-content space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="neon-glass-card md:col-span-1">
+            <h4 class="text-xs font-bold text-white mb-3">Tambah SDM</h4>
+            <form onsubmit="handleSaveSDM(event)" class="space-y-3">
+              <div><label class="lbl">Nama</label><input type="text" id="sdm-nama" required class="inp"></div>
+              <div><label class="lbl">Gaji Pokok</label><input type="number" id="sdm-gaji" required class="inp font-mono"></div>
+              <div class="flex gap-2">
+                <button type="submit" id="btn-save-sdm" class="btn-save">Simpan</button>
+                <button type="button" id="btn-cancel-sdm" onclick="cancelEdit('sdm')" class="btn-cancel hidden w-auto">Batal</button>
+              </div>
+            </form>
+          </div>
+          <div class="neon-glass-card md:col-span-2 overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead><tr><th class="th-cls">ID</th><th class="th-cls">Nama</th><th class="th-cls text-right">Gaji Pokok</th><th class="th-cls text-center">Aksi</th></tr></thead>
+              <tbody id="tbody-master-sdm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="neon-glass-card md:col-span-1 border-yellow-500/30">
+            <h4 class="text-xs font-bold text-yellow-400 mb-1 flex items-center gap-1.5 text-glow"><i data-lucide="receipt" class="w-4 h-4"></i> Kelola Beban Operasional</h4>
+            <p class="text-[10px] text-eco-100/70 mb-3">Gaji Pokok sudah dihitung otomatis dari tabel SDM di atas.</p>
+            <form onsubmit="handleSaveOpsMaster(event)" class="space-y-3">
+              <div><label class="lbl">Tanggal</label><input type="date" id="ops-tanggal" required class="inp font-mono"></div>
+              <div>
+                <label class="lbl">Kategori / Jenis Beban (Bebas)</label>
+                <input type="text" id="ops-kategori" list="ops-kategori-list" required placeholder="Cth: Listrik, Sewa, ATK, Konsumsi..." class="inp">
+                <datalist id="ops-kategori-list"></datalist>
+              </div>
+              <div><label class="lbl">Deskripsi / Keterangan</label><input type="text" id="ops-deskripsi" required placeholder="Cth: Listrik Klinik / Bonus Staf" class="inp"></div>
+              <div><label class="lbl">Nominal (Rp)</label><input type="number" id="ops-nominal" required placeholder="0" class="inp font-mono text-yellow-400"></div>
+              <div class="flex gap-2">
+                <button type="submit" id="btn-save-ops" class="btn-save bg-gradient-to-r from-yellow-500 to-amber-600 text-black border-none">Simpan Biaya</button>
+                <button type="button" id="btn-cancel-ops" onclick="cancelEditOps()" class="btn-cancel hidden w-auto">Batal</button>
+              </div>
+            </form>
+          </div>
+          <div class="neon-glass-card md:col-span-2 overflow-x-auto border-yellow-500/20">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr>
+                  <th class="th-cls">Tanggal</th>
+                  <th class="th-cls">Kategori</th>
+                  <th class="th-cls">Keterangan</th>
+                  <th class="th-cls text-right">Nominal</th>
+                  <th class="th-cls text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-master-ops"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
       <div id="sub-master-layanan" class="sub-tab-content grid grid-cols-1 md:grid-cols-3 gap-6 hidden"><div class="neon-glass-card md:col-span-1"><h4 class="text-xs font-bold text-white mb-3">Tambah Tindakan</h4><form onsubmit="handleSaveLayanan(event)" class="space-y-3"><div><label class="lbl">Tindakan</label><input type="text" id="layanan-nama" required class="inp"></div><div><label class="lbl">Tarif (Rp)</label><input type="number" id="layanan-tarif" required class="inp font-mono"></div><div><label class="lbl">Persen Jasa (%)</label><input type="number" id="layanan-persen" required value="15" min="0" max="100" class="inp text-center"></div><div><label class="lbl">Fee (Rp)</label><input type="number" id="layanan-fee" required class="inp font-mono"></div><div class="flex gap-2"><button type="submit" id="btn-save-layanan" class="btn-save">Simpan</button><button type="button" id="btn-cancel-layanan" onclick="cancelEdit('layanan')" class="btn-cancel hidden w-auto">Batal</button></div></form></div><div class="neon-glass-card md:col-span-2 overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr><th class="th-cls">Kode</th><th class="th-cls">Tindakan</th><th class="th-cls text-right">Tarif</th><th class="th-cls text-center">Komisi %</th><th class="th-cls text-right">Fee</th><th class="th-cls text-center">Aksi</th></tr></thead><tbody id="tbody-master-layanan"></tbody></table></div></div>
       <div id="sub-master-luka" class="sub-tab-content grid grid-cols-1 md:grid-cols-3 gap-6 hidden"><div class="neon-glass-card md:col-span-1"><h4 class="text-xs font-bold text-white mb-3">Tambah Diagnosa</h4><form onsubmit="handleSaveLuka(event)" class="space-y-3"><div><label class="lbl">Nama Luka</label><input type="text" id="luka-nama" required class="inp"></div><div class="flex gap-2"><button type="submit" id="btn-save-luka" class="btn-save">Simpan</button><button type="button" id="btn-cancel-luka" onclick="cancelEdit('luka')" class="btn-cancel hidden w-auto">Batal</button></div></form></div><div class="neon-glass-card md:col-span-2 overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr><th class="th-cls">ID</th><th class="th-cls">Nama Luka</th><th class="th-cls text-center">Aksi</th></tr></thead><tbody id="tbody-master-luka"></tbody></table></div></div>
       <div id="sub-master-bhpdressing" class="sub-tab-content grid grid-cols-1 md:grid-cols-3 gap-6 hidden"><div class="neon-glass-card md:col-span-1"><h4 id="form-title-bhpdressing" class="text-xs font-bold text-white mb-3 text-glow">Kelola BHP/Dressing</h4><form onsubmit="handleSaveBHPDressing(event)" class="space-y-3"><div><label class="lbl">Nama Item</label><input type="text" id="bhpdressing-nama" required class="inp"></div><div><label class="lbl">Kategori Item</label><select id="bhpdressing-kategori" class="inp"><option value="BHP">Bahan Habis Pakai (BHP)</option><option value="Dressing">Balutan Medis (Dressing)</option></select></div><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Sat Beli</label><input type="text" id="bhpdressing-satuan-beli" class="inp text-center" placeholder="Cth: Box"></div><div><label class="lbl">Sat Jual</label><input type="text" id="bhpdressing-satuan-jual" class="inp text-center" placeholder="Cth: Pcs"></div></div><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Stok Gudang</label><input type="number" id="bhpdressing-stok" required class="inp text-center"></div><div><label class="lbl">Stok Min</label><input type="number" id="bhpdressing-stok-min" required class="inp text-center"></div></div><div class="grid grid-cols-2 gap-2"><div><label class="lbl">Harga Modal (Rp)</label><input type="number" id="bhpdressing-harga-modal" required class="inp font-mono"></div><div><label class="lbl">Harga Jual (Rp) *</label><input type="number" id="bhpdressing-harga-jual" class="inp font-mono" placeholder="Opsional (0)"></div></div><div class="flex gap-2 mt-2"><button type="submit" id="btn-save-bhpdressing" class="btn-save">Simpan</button><button type="button" id="btn-cancel-bhpdressing" onclick="cancelEdit('bhpdressing')" class="btn-cancel hidden w-auto">Batal</button></div></form></div><div class="neon-glass-card md:col-span-2 overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr><th class="th-cls">Kode</th><th class="th-cls">Nama Item</th><th class="th-cls">Kategori</th><th class="th-cls text-center">Stok</th><th class="th-cls text-right">Modal</th><th class="th-cls text-right">Harga Jual</th><th class="th-cls text-center">Aksi</th></tr></thead><tbody id="tbody-master-bhpdressing"></tbody></table></div></div>
@@ -612,7 +589,7 @@
   let targetPendingTab = null;
   let isDataLoadedFromCloud = false;
   let selectedPasienRM = null, billingCart = [], kasirCart = [];
-  let editSDMIndex = null, editLayananIndex = null, editLukaIndex = null, editBHPDressingIndex = null, barChartInstance = null;
+  let editSDMIndex = null, editOpsIndex = null, editLayananIndex = null, editLukaIndex = null, editBHPDressingIndex = null, barChartInstance = null;
   let editRetailIndex = null, editPasienIndex = null, editUserIndex = null, editKepatuhanIndex = null, pendingCheckoutVisitId = null;
   let supabaseClient = null;
   let realtimeChannel = null;
@@ -677,9 +654,10 @@
       renderPelaporanTab();
     }
     if (tabId === 'tab-master') {
-      renderMasterSDMTable(); renderMasterLayananTable(); renderMasterLukaTable();
+      renderMasterSDMTable(); renderMasterOpsTable(); renderMasterLayananTable(); renderMasterLukaTable();
       renderMasterBHPDressingTable(); renderMasterRetailTable(); renderMasterKepatuhan();
       renderMasterPasienTable(); renderMasterUserTable(); switchMasterSubTab('sub-sdm');
+      if (!v('ops-tanggal')) setV('ops-tanggal', getLocalDateString());
     }
     if (tabId === 'tab-registrasi') {
       renderTablePasien(); populateMedicalRecordLookup(); generateNextNoRM();
@@ -760,8 +738,10 @@
   function openOperasionalExpenseModal() {
     const m = $('modal-operasional-expense');
     if (m) {
+      populateOpsCategorySuggestions();
       m.classList.remove('hidden');
       setV('exp-tanggal', getLocalDateString());
+      setV('exp-kategori', '');
       setV('exp-deskripsi', '');
       setV('exp-nominal', '');
     }
@@ -775,11 +755,11 @@
   function handleSavePengeluaranLain(e) {
     if (e) e.preventDefault();
     const tgl = v('exp-tanggal') || getLocalDateString();
-    const kat = v('exp-kategori');
+    const kat = v('exp-kategori').trim() || 'Lain-Lain';
     const desk = v('exp-deskripsi').trim();
     const nom = pCN(v('exp-nominal'));
 
-    if (!desk || nom <= 0) return showToast("Isi deskripsi dan nominal pengeluaran!", false);
+    if (!kat || !desk || nom <= 0) return showToast("Isi kategori, deskripsi, dan nominal pengeluaran!", false);
 
     if (!Array.isArray(dbState.pengeluaran_lain)) dbState.pengeluaran_lain = [];
     dbState.pengeluaran_lain.push({
@@ -792,15 +772,199 @@
 
     saveState();
     closeOperasionalExpenseModal();
+    renderMasterOpsTable();
     renderPelaporanTab();
     showToast("Pengeluaran operasional berhasil dicatat!");
+  }
+  function getKasirTxCategory(vO) {
+    const isDirectSales = String(vO.id_kunjungan || '').startsWith('RTL') || String(vO.no_rm) === 'UMUM' || String(vO.no_rm) === 'RITEL BEBAS';
+    if (!isDirectSales) return 'medis';
+    try {
+      const parsed = typeof vO.items_json === 'string' ? JSON.parse(vO.items_json) : vO.items_json;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const types = parsed.map(i => String(i.type || '').toLowerCase());
+        if (types.every(t => t === 'bhp' || t === 'dressing')) return 'bhp';
+      }
+    } catch (e) { }
+    return 'retail';
+  }
+
+  function renderKasirHistory() {
+    const ct = $('kasir-history-list'); if (!ct) return;
+    const filterVal = v('kasir-history-filter') || 'semua';
+    const allLunas = dbState.kunjungan
+      .filter(x => String(x.status_bayar || '').toLowerCase() === 'lunas')
+      .sort((a, b) => String(b.id_kunjungan).localeCompare(String(a.id_kunjungan)));
+    const ln = filterVal === 'semua' ? allLunas : allLunas.filter(vO => getKasirTxCategory(vO) === filterVal);
+    if (!ln.length) { ct.innerHTML = `<p class="text-[10px] text-eco-500 italic font-bold text-center mt-4">Belum ada riwayat lunas untuk filter ini.</p>`; return; }
+    
+    ct.innerHTML = ln.map(vO => {
+      let itemsDesc = vO.tipe_luka;
+      try { 
+        const parsed = typeof vO.items_json === 'string' ? JSON.parse(vO.items_json) : vO.items_json;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          itemsDesc = parsed.map(i => `${i.name} (x${i.qty})`).join(', ');
+        }
+      } catch (e) { }
+
+      const ps = dbState.pasien.find(p => String(p.no_rm) === String(vO.no_rm));
+      const txCat = getKasirTxCategory(vO);
+      
+      let displayName = "";
+      let badgeType = "";
+
+      if (txCat === 'medis') {
+        displayName = `${ps ? ps.nama_lengkap : 'Pasien Medis'} <span class="text-eco-400 font-mono text-[9px] font-bold">(${vO.no_rm})</span>`;
+        badgeType = `<span class="px-2 py-0.5 rounded-full bg-teal-950/90 text-neon-teal border border-neon-teal/50 text-[8px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1"><i data-lucide="stethoscope" class="w-2.5 h-2.5"></i> Kunjungan RM</span>`;
+      } else if (txCat === 'bhp') {
+        displayName = 'Penjualan Langsung BHP / Dressing';
+        badgeType = `<span class="px-2 py-0.5 rounded-full bg-blue-950/90 text-blue-400 border border-blue-500/50 text-[8px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1"><i data-lucide="package" class="w-2.5 h-2.5"></i> Penjualan BHP</span>`;
+      } else {
+        displayName = 'Penjualan Retail / Apotek';
+        badgeType = `<span class="px-2 py-0.5 rounded-full bg-amber-950/90 text-amber-400 border border-amber-500/50 text-[8px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1"><i data-lucide="shopping-bag" class="w-2.5 h-2.5"></i> Penjualan Retail</span>`;
+      }
+
+      return `<div class="p-3 border border-eco-800/80 rounded-xl bg-[#010e0a]/80 flex flex-col gap-1.5 text-[9px] shadow-sm hover:border-eco-600/50 transition duration-150"><div class="flex justify-between items-center gap-1"><div class="flex items-center gap-1.5 truncate max-w-[190px]"><span class="font-black tracking-wider text-white text-[11px] truncate">${displayName}</span></div><span class="text-neon-green font-mono font-bold bg-eco-950 px-1.5 py-0.5 rounded text-[9px] shrink-0">${vO.tanggal}</span></div><div class="flex items-center justify-between pt-0.5">${badgeType}</div><div class="flex justify-between items-center pt-1.5 mt-1 border-t border-eco-900/80"><span class="text-eco-100 truncate w-2/3 text-[10px] font-semibold" title="${itemsDesc}">${itemsDesc}</span><span class="font-black text-neon-green text-[11px] font-mono tracking-widest">Rp ${pCN(vO.grand_total).toLocaleString('id-ID')}</span></div></div>`;
+    }).join('');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function downloadLaporanKasir() {
+    const filterVal = v('kasir-history-filter') || 'semua';
+    const filterLabels = {
+      semua: 'Semua Transaksi Kasir (Medis, BHP Langsung & Retail)',
+      medis: 'Khusus Layanan Medis (Kunjungan RM)',
+      bhp: 'Khusus Penjualan Langsung BHP / Dressing',
+      retail: 'Khusus Penjualan Retail / Apotek'
+    };
+    const allLunas = dbState.kunjungan
+      .filter(x => String(x.status_bayar || '').toLowerCase() === 'lunas')
+      .sort((a, b) => String(b.id_kunjungan).localeCompare(String(a.id_kunjungan)));
+    const ln = filterVal === 'semua' ? allLunas : allLunas.filter(vO => getKasirTxCategory(vO) === filterVal);
+
+    if (!ln.length) return showToast("Tidak ada transaksi lunas untuk dicetak pada filter ini!", false);
+
+    let totalAll = 0, totalMedis = 0, totalBhp = 0, totalRetail = 0, totalDiskon = 0;
+    const rowsHtml = ln.map((vO, idx) => {
+      const p = dbState.pasien.find(x => String(x.no_rm) === String(vO.no_rm));
+      const txCat = getKasirTxCategory(vO);
+      const gt = Math.round(pCN(vO.grand_total));
+      const dk = Math.round(pCN(vO.diskon));
+      totalAll += gt;
+      totalDiskon += dk;
+      if (txCat === 'medis') totalMedis += gt;
+      else if (txCat === 'bhp') totalBhp += gt;
+      else totalRetail += gt;
+
+      let itemStr = vO.tipe_luka || '-';
+      try {
+        const parsed = typeof vO.items_json === 'string' ? JSON.parse(vO.items_json) : vO.items_json;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          itemStr = parsed.map(i => `${i.name} (x${i.qty})`).join(', ');
+        }
+      } catch (e) { }
+
+      const katLabel = txCat === 'medis' ? 'Layanan Medis' : (txCat === 'bhp' ? 'Penjualan BHP' : 'Penjualan Retail');
+      const namaKet = txCat === 'medis'
+        ? `${p ? p.nama_lengkap : 'Pasien Medis'} (${vO.no_rm})`
+        : (txCat === 'bhp' ? 'Pembeli Umum (BHP)' : 'Pembeli Umum (Retail)');
+
+      return `<tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td>${normalizeDateString(vO.tanggal)}</td>
+        <td style="font-family:monospace;">${vO.id_kunjungan}</td>
+        <td><b>${katLabel}</b></td>
+        <td>${namaKet}</td>
+        <td>${itemStr}</td>
+        <td style="text-align:right;">Rp ${dk.toLocaleString('id-ID')}</td>
+        <td style="text-align:right;font-weight:bold;">Rp ${gt.toLocaleString('id-ID')}</td>
+      </tr>`;
+    }).join('');
+
+    const logoHtml = dbState.branding.logo_url ? `<img src="${convertToDirectDriveLink(dbState.branding.logo_url)}" style="max-height:48px;margin-bottom:6px;">` : '';
+    const w = window.open('', '_blank');
+    if (!w) return showToast("Popup diblokir browser! Izinkan popup untuk cetak PDF.", false);
+
+    w.document.write(`<html>
+      <head>
+        <title>Laporan Kasir PDF - ${dbState.branding.nama_klinik}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 24px 30px; color: #111; font-size: 11px; line-height: 1.4; }
+          .toolbar { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px dashed #cbd5e1; }
+          .btn-print { background: #059669; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+          .btn-close { background: #e2e8f0; color: #1e293b; border: none; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+          .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
+          .header h2 { margin: 0; font-size: 17px; text-transform: uppercase; }
+          .header p { margin: 2px 0 0; font-size: 11px; color: #444; }
+          .badge { background: #f0fdf4; border: 1px solid #10b981; padding: 6px 14px; display: inline-block; font-weight: bold; border-radius: 4px; margin-bottom: 14px; }
+          .summary { display: flex; gap: 10px; margin-bottom: 16px; }
+          .card { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; background: #f8fafc; }
+          .card .lbl { font-size: 9px; font-weight: bold; color: #475569; text-transform: uppercase; }
+          .card .val { font-size: 13px; font-weight: bold; margin-top: 3px; color: #0f172a; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 10px; }
+          th, td { border: 1px solid #999; padding: 5px 7px; text-align: left; }
+          th { background: #e2e8f0; font-weight: bold; text-transform: uppercase; font-size: 9px; }
+          .total-row td { background: #f0fdf4; font-weight: bold; font-size: 11px; }
+          .sig-wrap { margin-top: 32px; display: flex; justify-content: space-between; page-break-inside: avoid; }
+          .sig-box { text-align: center; width: 200px; }
+          .sig-line { margin-top: 48px; border-top: 1px solid #000; font-weight: bold; }
+          @media print { .toolbar { display: none; } body { padding: 10px; } }
+        </style>
+      </head>
+      <body>
+        <div class="toolbar">
+          <button class="btn-print" onclick="window.print()">Simpan PDF / Cetak A4</button>
+          <button class="btn-close" onclick="window.close()">Tutup</button>
+        </div>
+        <div class="header">
+          ${logoHtml}
+          <h2>${dbState.branding.nama_klinik}</h2>
+          <p>${dbState.branding.subtitle_klinik}</p>
+        </div>
+        <div style="text-align:center;">
+          <div class="badge">LAPORAN TRANSAKSI KASIR KLINIK<br><span style="font-size:10px;font-weight:normal;">Filter: ${filterLabels[filterVal]} | Dicetak: ${new Date().toLocaleDateString('id-ID')}</span></div>
+        </div>
+        <div class="summary">
+          <div class="card"><div class="lbl">Jumlah Transaksi</div><div class="val">${ln.length} Transaksi</div></div>
+          ${filterVal === 'semua' ? `<div class="card"><div class="lbl">Layanan Medis (RM)</div><div class="val">Rp ${totalMedis.toLocaleString('id-ID')}</div></div><div class="card"><div class="lbl">Penjualan BHP Langsung</div><div class="val">Rp ${totalBhp.toLocaleString('id-ID')}</div></div><div class="card"><div class="lbl">Penjualan Retail</div><div class="val">Rp ${totalRetail.toLocaleString('id-ID')}</div></div>` : ''}
+          <div class="card" style="background:#f0fdf4;border-color:#10b981;"><div class="lbl">Total Penerimaan Kasir</div><div class="val" style="color:#047857;">Rp ${totalAll.toLocaleString('id-ID')}</div></div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align:center;width:28px;">No</th>
+              <th>Tanggal</th>
+              <th>ID Transaksi</th>
+              <th>Kategori</th>
+              <th>Pasien / Pembeli</th>
+              <th>Daftar Item</th>
+              <th style="text-align:right;">Diskon</th>
+              <th style="text-align:right;">Total Bayar</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+            <tr class="total-row">
+              <td colspan="6" style="text-align:right;">TOTAL KESELURUHAN (${ln.length} Transaksi)</td>
+              <td style="text-align:right;">Rp ${totalDiskon.toLocaleString('id-ID')}</td>
+              <td style="text-align:right;">Rp ${totalAll.toLocaleString('id-ID')}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sig-wrap">
+          <div class="sig-box"><p>Petugas Kasir,</p><div class="sig-line">Admin Kasir</div></div>
+          <div class="sig-box"><p>Mengetahui,</p><div class="sig-line">Owner / Penanggung Jawab</div></div>
+        </div>
+      </body>
+    </html>`);
+    w.document.close();
   }
 
   function toggleAntenaLockModal() {
     if (isAntenaUnlocked) {
       isAntenaUnlocked = false;
       updateAntenaLockUI();
-      showToast("Pengaman Antena Dikunci Kembali!");
+      showToast("Konfigurasi Antena dikunci kembali.");
     } else {
       const m = $('modal-antena-pin');
       if (m) m.classList.remove('hidden');
@@ -1088,6 +1252,7 @@
     populateBillingDropdowns();
     populateTimeDropdowns();
     renderMasterKepatuhan();
+    renderMasterOpsTable();
     renderKasirPending();
     populateKasirRetailDropdown();
     populateMedicalRecordLookup();
@@ -1685,73 +1850,6 @@
     showToast("Pembayaran Lunas & Omzet Bertambah!");
   }
 
-  function renderKasirHistory() {
-    const ct = $('kasir-history-list'); if (!ct) return;
-    const ln = dbState.kunjungan.filter(x => String(x.status_bayar || '').toLowerCase() === 'lunas').sort((a, b) => String(b.id_kunjungan).localeCompare(String(a.id_kunjungan)));
-    if (!ln.length) { ct.innerHTML = `<p class="text-[10px] text-eco-500 italic font-bold text-center mt-4">Belum ada riwayat lunas hari ini.</p>`; return; }
-    
-    ct.innerHTML = ln.map(vO => {
-      let itemsDesc = vO.tipe_luka;
-      let isBhpOnly = false;
-      let isRetailOnly = false;
-
-      try { 
-        const parsed = typeof vO.items_json === 'string' ? JSON.parse(vO.items_json) : vO.items_json;
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          itemsDesc = parsed.map(i => `${i.name} (x${i.qty})`).join(', ');
-          const types = parsed.map(i => i.type);
-          if (types.every(t => t === 'bhp' || t === 'dressing')) isBhpOnly = true;
-          if (types.every(t => t === 'retail')) isRetailOnly = true;
-        }
-      } catch (e) { }
-
-      const ps = dbState.pasien.find(p => String(p.no_rm) === String(vO.no_rm));
-      const isDirectSales = String(vO.id_kunjungan || '').startsWith('RTL') || String(vO.no_rm) === 'UMUM' || String(vO.no_rm) === 'RITEL BEBAS';
-      
-      let displayName = "";
-      let badgeType = "";
-
-      if (!isDirectSales) {
-        // Transaksi 1: Pasien RM (Tindakan, BHP, Dressing)
-        displayName = `${ps ? ps.nama_lengkap : 'Pasien Medis'} <span class="text-eco-400 font-mono text-[9px] font-bold">(${vO.no_rm})</span>`;
-        badgeType = `<span class="px-2 py-0.5 rounded-full bg-teal-950/90 text-neon-teal border border-neon-teal/50 text-[8px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1"><i data-lucide="stethoscope" class="w-2.5 h-2.5"></i> Kunjungan RM</span>`;
-      } else if (isBhpOnly) {
-        // Transaksi 2: Penjualan BHP Bebas
-        displayName = 'Penjualan Langsung BHP / Dressing';
-        badgeType = `<span class="px-2 py-0.5 rounded-full bg-blue-950/90 text-blue-400 border border-blue-500/50 text-[8px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1"><i data-lucide="package" class="w-2.5 h-2.5"></i> Penjualan BHP</span>`;
-      } else {
-        // Transaksi 3: Penjualan Retail Bebas
-        displayName = 'Penjualan Retail / Apotek';
-        badgeType = `<span class="px-2 py-0.5 rounded-full bg-amber-950/90 text-amber-400 border border-amber-500/50 text-[8px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1"><i data-lucide="shopping-bag" class="w-2.5 h-2.5"></i> Penjualan Retail</span>`;
-      }
-
-      return `<div class="p-3 border border-eco-800/80 rounded-xl bg-[#010e0a]/80 flex flex-col gap-1.5 text-[9px] shadow-sm hover:border-eco-600/50 transition duration-150"><div class="flex justify-between items-center gap-1"><div class="flex items-center gap-1.5 truncate max-w-[190px]"><span class="font-black tracking-wider text-white text-[11px] truncate">${displayName}</span></div><span class="text-neon-green font-mono font-bold bg-eco-950 px-1.5 py-0.5 rounded text-[9px] shrink-0">${vO.tanggal}</span></div><div class="flex items-center justify-between pt-0.5">${badgeType}</div><div class="flex justify-between items-center pt-1.5 mt-1 border-t border-eco-900/80"><span class="text-eco-100 truncate w-2/3 text-[10px] font-semibold" title="${itemsDesc}">${itemsDesc}</span><span class="font-black text-neon-green text-[11px] font-mono tracking-widest">Rp ${pCN(vO.grand_total).toLocaleString('id-ID')}</span></div></div>`;
-    }).join('');
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  function downloadLaporanKasir() {
-    const ln = dbState.kunjungan.filter(x => String(x.status_bayar || '').toLowerCase() === 'lunas');
-    let c = "ID Transaksi,Tanggal,No RM,Nama / Keterangan,Daftar Item,Total Bayar\n";
-    ln.forEach(vO => {
-      const p = dbState.pasien.find(x => String(x.no_rm) === String(vO.no_rm));
-      let itemStr = vO.tipe_luka;
-      try {
-        const parsed = typeof vO.items_json === 'string' ? JSON.parse(vO.items_json) : vO.items_json;
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          itemStr = parsed.map(i => `${i.name} (x${i.qty})`).join('; ');
-        }
-      } catch(e){}
-      const isRitel = String(vO.no_rm) === 'RITEL BEBAS' || String(vO.no_rm) === 'UMUM' || String(vO.id_kunjungan).startsWith('RTL');
-      const namaKet = isRitel ? 'Penjualan Retail Kasir' : (p ? p.nama_lengkap : vO.tipe_luka);
-      const rmVal = isRitel ? 'RITEL BEBAS' : vO.no_rm;
-      c += `${vO.id_kunjungan},"${vO.tanggal}",${rmVal},"${namaKet}","${itemStr}",${vO.grand_total}\n`;
-    });
-    const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([c], { type: 'text/csv' }));
-    l.download = `Laporan_Kasir_${Date.now()}.csv`; l.click();
-    showToast("Laporan Kasir Diunduh!");
-  }
-
   function handleCetakStrukKasir() {
     if (!kasirCart.length) return;
     const sr = pCN(v('kasir-jasa-sarana')), dk = pCN(v('kasir-diskon')), pN = $('kasir-pasien-nama').innerText;
@@ -1815,10 +1913,10 @@
   function renderPelaporanTab() {
     const filteredVisits = getFilteredVisits();
 
-    let totalOmzet = 0, omzetJasa = 0, omzetBhp = 0, omzetRetail = 0;
+    let totalOmzet = 0, omzetJasa = 0, omzetBhp = 0, omzetBhpRm = 0, omzetBhpLangsung = 0, omzetRetail = 0;
     let totalHppBhp = 0, totalHppRetail = 0;
     let totalKomisiSDM = 0, totalDiskonAll = 0;
-    let totalQtyItems = 0;
+    let totalQtyItems = 0, qtyRetail = 0;
 
     filteredVisits.forEach(vO => {
       let rawJasa = 0;
@@ -1826,6 +1924,7 @@
       let rawRetail = 0;
       const sarana = pCN(vO.jasa_sarana);
       const diskon = pCN(vO.diskon);
+      const isDirectSales = String(vO.id_kunjungan || '').startsWith('RTL') || String(vO.no_rm) === 'UMUM' || String(vO.no_rm) === 'RITEL BEBAS';
       totalDiskonAll += diskon;
 
       try {
@@ -1846,10 +1945,13 @@
           } else if (i.type === 'retail') {
             rawRetail += lineTotal;
             totalHppRetail += lineHpp;
+            qtyRetail += qty;
           } else {
             // bhp / dressing
             rawBhp += lineTotal;
             totalHppBhp += lineHpp;
+            if (isDirectSales) omzetBhpLangsung += lineTotal;
+            else omzetBhpRm += lineTotal;
           }
         });
       } catch (e) { }
@@ -1862,29 +1964,24 @@
         netVisitTotal = Math.max(0, Math.round(grossTotal - diskon));
       }
 
-      let netJasa = rawJasa;
-      let netBhp = rawBhp;
-      let netRetail = rawRetail;
-
-      if (diskon > 0 && grossTotal > 0) {
-        netJasa = Math.round(rawJasa - (diskon * (rawJasa / grossTotal)));
-        netBhp = Math.round(rawBhp - (diskon * (rawBhp / grossTotal)));
-        netRetail = netVisitTotal - netJasa - netBhp;
-      }
-
-      omzetJasa += netJasa;
-      omzetBhp += netBhp;
-      omzetRetail += netRetail;
+      // Sesuai Code.gs: Omzet Jasa, BHP & Retail dicatat bruto bulat tanpa pecahan diskon
+      omzetJasa += rawJasa;
+      omzetBhp += rawBhp;
+      omzetRetail += rawRetail;
       totalOmzet += netVisitTotal;
     });
 
-    const omzetBarangTotal = omzetBhp + omzetRetail;
     const totalHPP = totalHppBhp + totalHppRetail;
     const labaKotor = totalOmzet - totalHPP;
 
     const preset = v('dash-filter-preset');
     const tglMulai = v('dash-tgl-mulai');
     const tglAkhir = v('dash-tgl-akhir');
+
+    // Sesuai Code.gs: Masukkan Gaji Pokok SDM ke Beban Operasional (kecuali filter Harian)
+    const totalGajiPokok = preset === 'hari_ini'
+      ? 0
+      : (dbState.sdm || []).reduce((sum, s) => sum + pCN(s.gaji_pokok), 0);
 
     const totalPengeluaranLain = (dbState.pengeluaran_lain || []).reduce((sum, e) => {
       if (preset === 'semua' || (!tglMulai && !tglAkhir)) return sum + pCN(e.nominal);
@@ -1894,7 +1991,7 @@
       return sum + pCN(e.nominal);
     }, 0);
 
-    const totalBebanOperasional = totalKomisiSDM + totalPengeluaranLain;
+    const totalBebanOperasional = totalGajiPokok + totalKomisiSDM + totalPengeluaranLain;
     const labaBersih = labaKotor - totalBebanOperasional;
     const marginLaba = totalOmzet > 0 ? ((labaBersih / totalOmzet) * 100).toFixed(1) : 0;
 
@@ -1905,7 +2002,7 @@
     }
     if ($('dash-beban-top')) $('dash-beban-top').innerText = "Rp " + Math.round(totalBebanOperasional).toLocaleString('id-ID');
     if ($('dash-beban-subtext')) {
-      $('dash-beban-subtext').innerHTML = `<span class="text-purple-300 font-mono font-bold">Komisi: Rp ${Math.round(totalKomisiSDM).toLocaleString('id-ID')}</span> <span class="text-eco-500">|</span> <span class="text-amber-400 font-mono font-bold">Ops: Rp ${Math.round(totalPengeluaranLain).toLocaleString('id-ID')}</span>`;
+      $('dash-beban-subtext').innerHTML = `<span class="text-emerald-300 font-mono font-bold">Gaji: Rp ${Math.round(totalGajiPokok).toLocaleString('id-ID')}</span> <span class="text-eco-500">|</span> <span class="text-purple-300 font-mono font-bold">Komisi: Rp ${Math.round(totalKomisiSDM).toLocaleString('id-ID')}</span> <span class="text-eco-500">|</span> <span class="text-amber-400 font-mono font-bold">Ops: Rp ${Math.round(totalPengeluaranLain).toLocaleString('id-ID')}</span>`;
     }
 
     if ($('dash-laba-bersih')) {
@@ -1922,32 +2019,62 @@
       }
     }
     if ($('dash-margin-laba')) {
-      let ketBeban = totalBebanOperasional === 0 
-         ? " (*Sama dg Laba Kotor krn Beban Ops Rp 0)" 
-         : ` (*Setelah dipotong Beban Rp ${Math.round(totalBebanOperasional).toLocaleString('id-ID')})`;
-      $('dash-margin-laba').innerText = `Margin Laba Bersih: ${marginLaba}% ${ketBeban}`;
+      $('dash-margin-laba').innerText = `Margin: ${marginLaba}% | Laba Kotor: Rp ${Math.round(labaKotor).toLocaleString('id-ID')}`;
     }
 
     if ($('pnl-omzet-jasa')) $('pnl-omzet-jasa').innerText = "Rp " + Math.round(omzetJasa).toLocaleString('id-ID');
-    if ($('pnl-omzet-retail')) $('pnl-omzet-retail').innerText = "Rp " + Math.round(omzetBarangTotal).toLocaleString('id-ID');
-    if ($('pnl-detail-retail')) $('pnl-detail-retail').innerText = `BHP: Rp ${Math.round(omzetBhp).toLocaleString('id-ID')} | Retail: Rp ${Math.round(omzetRetail).toLocaleString('id-ID')}`;
-    if ($('pnl-total-hpp')) $('pnl-total-hpp').innerText = "Rp " + Math.round(totalHPP).toLocaleString('id-ID');
-    if ($('pnl-detail-hpp')) $('pnl-detail-hpp').innerText = `BHP: Rp ${Math.round(totalHppBhp).toLocaleString('id-ID')} | Retail: Rp ${Math.round(totalHppRetail).toLocaleString('id-ID')}`;
-    if ($('pnl-gross-profit')) $('pnl-gross-profit').innerText = "Rp " + Math.round(labaKotor).toLocaleString('id-ID');
+    if ($('pnl-omzet-bhp')) $('pnl-omzet-bhp').innerText = "Rp " + Math.round(omzetBhp).toLocaleString('id-ID');
+    if ($('pnl-detail-bhp')) $('pnl-detail-bhp').innerText = `RM: Rp ${Math.round(omzetBhpRm).toLocaleString('id-ID')} | Langsung: Rp ${Math.round(omzetBhpLangsung).toLocaleString('id-ID')}`;
+    if ($('pnl-omzet-retail')) $('pnl-omzet-retail').innerText = "Rp " + Math.round(omzetRetail).toLocaleString('id-ID');
+    if ($('pnl-detail-retail')) $('pnl-detail-retail').innerText = `${qtyRetail} Pcs Terjual | HPP: Rp ${Math.round(totalHppRetail).toLocaleString('id-ID')}`;
     if ($('pnl-vol-diskon')) $('pnl-vol-diskon').innerText = `${totalQtyItems} Item / Rp ${Math.round(totalDiskonAll).toLocaleString('id-ID')}`;
     if ($('pnl-detail-tx')) $('pnl-detail-tx').innerText = `${filteredVisits.length} Kunjungan / Transaksi Lunas`;
 
-    renderWoundDistributionStats(filteredVisits);
+    renderCriticalStock();
+    renderWoundStats(filteredVisits);
     renderServiceProductivity(filteredVisits);
     renderEmployeePayslips(filteredVisits);
   }
 
-  function renderWoundDistributionStats(filteredVisits) {
+  function renderCriticalStock() {
+    const cnt = $('dash-critical-count');
+    const lst = $('dash-critical-list');
+    if (!cnt || !lst) return;
+
+    const criticalItems = [];
+    (dbState.bhp_dressing || []).forEach(b => {
+      if (pCN(b.stok_gudang) <= pCN(b.stok_min)) {
+        criticalItems.push({ nama: b.nama_item, kategori: b.kategori || 'BHP', stok: pCN(b.stok_gudang), min: pCN(b.stok_min) });
+      }
+    });
+    (dbState.retail || []).forEach(r => {
+      if (pCN(r.stok) <= 5) {
+        criticalItems.push({ nama: r.nama_produk, kategori: 'Retail', stok: pCN(r.stok), min: 5 });
+      }
+    });
+
+    cnt.innerText = `${criticalItems.length} Items`;
+    if (criticalItems.length === 0) {
+      lst.innerHTML = `<p class="text-emerald-400 italic text-xs font-bold text-center mt-2">Stok seluruh bahan medik aman.</p>`;
+      return;
+    }
+
+    lst.innerHTML = criticalItems.map(it => `
+      <div class="flex justify-between items-center py-1.5 px-2 border-b border-red-900/40 last:border-0">
+        <div class="truncate pr-2">
+          <span class="text-white font-bold">${it.nama}</span>
+          <span class="text-[9px] text-red-300/80 ml-1">[${it.kategori}]</span>
+        </div>
+        <span class="font-mono font-black text-red-400 shrink-0">Sisa: ${it.stok} (Min: ${it.min})</span>
+      </div>
+    `).join('');
+  }
+
+  function renderWoundStats(filteredVisits) {
     const visits = filteredVisits || getFilteredVisits();
     const dt = {};
     dbState.luka.forEach(l => dt[l.nama_luka] = { c: 0, o: 0 });
-    let ritelBebasCase = 0;
-    let ritelBebasOmzet = 0;
+    let ritelBebasCase = 0, ritelBebasOmzet = 0;
 
     visits.forEach(vO => {
       let rawJasa = 0, rawRetail = 0;
@@ -2068,13 +2195,16 @@
     const tglAkhir = v('dash-tgl-akhir') || 'Hari Ini';
     const periodLabel = preset === 'semua' ? 'Semua Periode Transaksi' : `Periode: ${tglMulai} s/d ${tglAkhir}`;
 
-    let totalOmzet = 0, omzetJasa = 0, omzetRetail = 0;
+    let totalOmzet = 0, omzetJasa = 0, omzetBhp = 0, omzetRetail = 0;
     let totalHppBhp = 0, totalHppRetail = 0;
     let totalKomisiSDM = 0, totalDiskonAll = 0;
+    const bhpSummary = {};
+    const retailSummary = {};
 
     filteredVisits.forEach(vO => {
-      let rawJasa = 0, rawRetail = 0;
+      let rawJasa = 0, rawBhp = 0, rawRetail = 0;
       const sarana = pCN(vO.jasa_sarana), diskon = pCN(vO.diskon);
+      const isDirectSales = String(vO.id_kunjungan || '').startsWith('RTL') || String(vO.no_rm) === 'UMUM' || String(vO.no_rm) === 'RITEL BEBAS';
       totalDiskonAll += diskon;
 
       try {
@@ -2085,45 +2215,61 @@
           const lineTotal = price * qty;
           const unitHpp = getUnitHpp(i);
           const lineHpp = unitHpp * qty;
+          const key = i.name || i.code || 'Item';
 
           if (i.type === 'jasa') {
             rawJasa += lineTotal;
             const komisiPct = pCN(i.komisi_persen);
             const feeCustom = pCN(i.fee_custom);
             totalKomisiSDM += ((price * (komisiPct / 100)) + feeCustom) * qty;
-          } else {
+          } else if (i.type === 'retail') {
             rawRetail += lineTotal;
-            if (i.type === 'retail') totalHppRetail += lineHpp;
-            else totalHppBhp += lineHpp;
+            totalHppRetail += lineHpp;
+            if (!retailSummary[key]) retailSummary[key] = { name: key, qty: 0, omzet: 0, hpp: 0 };
+            retailSummary[key].qty += qty;
+            retailSummary[key].omzet += lineTotal;
+            retailSummary[key].hpp += lineHpp;
+          } else {
+            rawBhp += lineTotal;
+            totalHppBhp += lineHpp;
+            if (!bhpSummary[key]) bhpSummary[key] = { name: key, qtyRm: 0, qtyLangsung: 0, omzet: 0, hpp: 0 };
+            if (isDirectSales) bhpSummary[key].qtyLangsung += qty;
+            else bhpSummary[key].qtyRm += qty;
+            bhpSummary[key].omzet += lineTotal;
+            bhpSummary[key].hpp += lineHpp;
           }
         });
       } catch (e) {}
 
       rawJasa += sarana;
-      const grossTotal = rawJasa + rawRetail;
+      const grossTotal = rawJasa + rawBhp + rawRetail;
       let netVisitTotal = pCN(vO.grand_total);
       if (netVisitTotal === 0 && grossTotal > 0) netVisitTotal = Math.max(0, grossTotal - diskon);
 
-      let netJasa = rawJasa, netRetail = rawRetail;
-      if (diskon > 0 && grossTotal > 0) {
-        netJasa = Math.max(0, rawJasa - (diskon * (rawJasa / grossTotal)));
-        netRetail = Math.max(0, rawRetail - (diskon * (rawRetail / grossTotal)));
-      }
-      omzetJasa += netJasa; omzetRetail += netRetail; totalOmzet += netVisitTotal;
+      omzetJasa += rawJasa;
+      omzetBhp += rawBhp;
+      omzetRetail += rawRetail;
+      totalOmzet += netVisitTotal;
     });
 
     const totalHPP = totalHppBhp + totalHppRetail;
     const labaKotor = totalOmzet - totalHPP;
 
+    const totalGajiPokok = preset === 'hari_ini'
+      ? 0
+      : (dbState.sdm || []).reduce((sum, s) => sum + pCN(s.gaji_pokok), 0);
+
+    const rawTglMulai = v('dash-tgl-mulai');
+    const rawTglAkhir = v('dash-tgl-akhir');
     const totalPengeluaranLain = (dbState.pengeluaran_lain || []).reduce((sum, e) => {
-      if (preset === 'semua' || (!tglMulai && !tglAkhir)) return sum + pCN(e.nominal);
+      if (preset === 'semua' || (!rawTglMulai && !rawTglAkhir)) return sum + pCN(e.nominal);
       const vt = normalizeDateString(e.tanggal);
-      if (tglMulai && vt < tglMulai) return sum;
-      if (tglAkhir && vt > tglAkhir) return sum;
+      if (rawTglMulai && vt < rawTglMulai) return sum;
+      if (rawTglAkhir && vt > rawTglAkhir) return sum;
       return sum + pCN(e.nominal);
     }, 0);
 
-    const totalBebanOperasional = totalKomisiSDM + totalPengeluaranLain;
+    const totalBebanOperasional = totalGajiPokok + totalKomisiSDM + totalPengeluaranLain;
     const labaBersih = labaKotor - totalBebanOperasional;
     const marginLaba = totalOmzet > 0 ? ((labaBersih / totalOmzet) * 100).toFixed(1) : 0;
 
@@ -2167,18 +2313,20 @@
 
         <table class="pnl-table">
           <tr class="row-header">
-            <td>1. PENDAPATAN / OMZET KOTOR (GROSS REVENUE)</td>
+            <td>1. PENDAPATAN / OMZET BERSIH (NET REVENUE)</td>
             <td style="text-align:right;">Rp ${Math.round(totalOmzet).toLocaleString('id-ID')}</td>
           </tr>
-          <tr class="row-sub"><td> - Omzet Pelayanan Jasa Medis</td><td style="text-align:right;">Rp ${Math.round(omzetJasa).toLocaleString('id-ID')}</td></tr>
-          <tr class="row-sub"><td> - Omzet Penjualan Retail & Apotek</td><td style="text-align:right;">Rp ${Math.round(omzetRetail).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub"><td> - Omzet Pelayanan Jasa &amp; Tindakan Medis (Bruto)</td><td style="text-align:right;">Rp ${Math.round(omzetJasa).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub"><td> - Omzet Penjualan BHP &amp; Dressing (Bruto)</td><td style="text-align:right;">Rp ${Math.round(omzetBhp).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub"><td> - Omzet Penjualan Retail &amp; Apotek (Bruto)</td><td style="text-align:right;">Rp ${Math.round(omzetRetail).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub" style="color:#dc2626;"><td> - Potongan Diskon Pelayanan</td><td style="text-align:right;">- Rp ${Math.round(totalDiskonAll).toLocaleString('id-ID')}</td></tr>
           
           <tr class="row-header" style="color:#dc2626;">
             <td>2. HARGA POKOK PENJUALAN (HPP / COGS)</td>
             <td style="text-align:right;">- Rp ${Math.round(totalHPP).toLocaleString('id-ID')}</td>
           </tr>
-          <tr class="row-sub"><td> - HPP Material Medis (BHP & Dressing)</td><td style="text-align:right;">Rp ${Math.round(totalHppBhp).toLocaleString('id-ID')}</td></tr>
-          <tr class="row-sub"><td> - HPP Barang Retail & Apotek</td><td style="text-align:right;">Rp ${Math.round(totalHppRetail).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub"><td> - HPP Material Medis (BHP &amp; Dressing)</td><td style="text-align:right;">Rp ${Math.round(totalHppBhp).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub"><td> - HPP Barang Retail &amp; Apotek</td><td style="text-align:right;">Rp ${Math.round(totalHppRetail).toLocaleString('id-ID')}</td></tr>
           
           <tr class="row-header" style="background:#fef08a;">
             <td>3. LABA KOTOR (GROSS PROFIT)</td>
@@ -2186,17 +2334,59 @@
           </tr>
 
           <tr class="row-header" style="color:#d97706;">
-            <td>4. TOTAL BEBAN OPERASIONAL & SDM</td>
+            <td>4. TOTAL BEBAN OPERASIONAL &amp; SDM</td>
             <td style="text-align:right;">- Rp ${Math.round(totalBebanOperasional).toLocaleString('id-ID')}</td>
           </tr>
+          <tr class="row-sub"><td> - Beban Gaji Pokok SDM</td><td style="text-align:right;">Rp ${Math.round(totalGajiPokok).toLocaleString('id-ID')}</td></tr>
           <tr class="row-sub"><td> - Beban Komisi SDM</td><td style="text-align:right;">Rp ${Math.round(totalKomisiSDM).toLocaleString('id-ID')}</td></tr>
-          <tr class="row-sub"><td> - Beban Diskon Pelayanan (Informasi)</td><td style="text-align:right;">Rp ${Math.round(totalDiskonAll).toLocaleString('id-ID')}</td></tr>
-          <tr class="row-sub"><td> - Beban Operasional & Gaji (Input Manual)</td><td style="text-align:right;">Rp ${Math.round(totalPengeluaranLain).toLocaleString('id-ID')}</td></tr>
+          <tr class="row-sub"><td> - Beban Operasional Lain (Input Manual)</td><td style="text-align:right;">Rp ${Math.round(totalPengeluaranLain).toLocaleString('id-ID')}</td></tr>
 
           <tr class="row-total">
             <td>LABA BERSIH SISA (NET PROFIT) [Margin: ${marginLaba}%]</td>
             <td style="text-align:right;">Rp ${Math.round(labaBersih).toLocaleString('id-ID')}</td>
           </tr>
+        </table>
+
+        <div class="section-title">Rekapitulasi Penjualan BHP &amp; Dressing (RM &amp; Penjualan Langsung)</div>
+        <table>
+          <thead>
+            <tr><th>No</th><th>Nama Item BHP / Dressing</th><th style="text-align:center;">Qty RM</th><th style="text-align:center;">Qty Langsung</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
+          </thead>
+          <tbody>
+    `;
+
+    const bhpList = Object.values(bhpSummary).sort((a, b) => b.omzet - a.omzet);
+    if (bhpList.length === 0) {
+      content += `<tr><td colspan="7" style="text-align:center;color:#666;">Tidak ada transaksi BHP / Dressing pada periode ini.</td></tr>`;
+    } else {
+      bhpList.forEach((b, idx) => {
+        content += `<tr><td>${idx + 1}</td><td>${b.name}</td><td style="text-align:center;">${b.qtyRm}</td><td style="text-align:center;">${b.qtyLangsung}</td><td style="text-align:right;">Rp ${Math.round(b.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(b.omzet - b.hpp).toLocaleString('id-ID')}</td></tr>`;
+      });
+    }
+
+    content += `
+          </tbody>
+        </table>
+
+        <div class="section-title">Rekapitulasi Penjualan Produk Retail / Apotek</div>
+        <table>
+          <thead>
+            <tr><th>No</th><th>Nama Produk Retail</th><th style="text-align:center;">Qty Terjual</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
+          </thead>
+          <tbody>
+    `;
+
+    const retailList = Object.values(retailSummary).sort((a, b) => b.omzet - a.omzet);
+    if (retailList.length === 0) {
+      content += `<tr><td colspan="6" style="text-align:center;color:#666;">Tidak ada transaksi Retail pada periode ini.</td></tr>`;
+    } else {
+      retailList.forEach((r, idx) => {
+        content += `<tr><td>${idx + 1}</td><td>${r.name}</td><td style="text-align:center;">${r.qty}</td><td style="text-align:right;">Rp ${Math.round(r.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(r.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(r.omzet - r.hpp).toLocaleString('id-ID')}</td></tr>`;
+      });
+    }
+
+    content += `
+          </tbody>
         </table>
 
         <div class="section-title">Epidemiologi Sebaran Kasus Luka</div>
@@ -2249,6 +2439,218 @@
           <div class="sig-box">
             <p>Dibuat Oleh,</p>
             <div class="sig-line">Admin Kasir / Operasional</div>
+          </div>
+          <div class="sig-box">
+            <p>Disetujui Oleh,</p>
+            <div class="sig-line">Owner / Penanggung Jawab</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    w.document.write(content);
+    w.document.close();
+    w.print();
+  }
+
+  function exportLaporanBhpRetailPDF() {
+    const filteredVisits = getFilteredVisits();
+    const preset = v('dash-filter-preset');
+    const tglMulai = v('dash-tgl-mulai') || 'Awal';
+    const tglAkhir = v('dash-tgl-akhir') || 'Hari Ini';
+    const periodLabel = preset === 'semua' ? 'Semua Periode Transaksi' : `Periode: ${tglMulai} s/d ${tglAkhir}`;
+
+    let omzetBhpRm = 0, omzetBhpLangsung = 0, hppBhpTotal = 0;
+    let omzetRetailTotal = 0, hppRetailTotal = 0;
+    const bhpItems = {};
+    const retailItems = {};
+    const directLogs = [];
+
+    filteredVisits.forEach(vO => {
+      const isDirectSales = String(vO.id_kunjungan || '').startsWith('RTL') || String(vO.no_rm) === 'UMUM' || String(vO.no_rm) === 'RITEL BEBAS';
+      let items = [];
+      try { items = JSON.parse(vO.items_json || '[]'); } catch (e) {}
+
+      let hasBhpDirect = false, hasRetailDirect = false;
+      const directItemNames = [];
+
+      items.forEach(i => {
+        if (i.type === 'jasa') return; // Khusus di luar tindakan
+        const qty = pCN(i.qty) || 1;
+        const price = pCN(i.price);
+        const lineTotal = price * qty;
+        const unitHpp = getUnitHpp(i);
+        const lineHpp = unitHpp * qty;
+        const key = i.name || i.code || 'Item';
+
+        if (i.type === 'retail') {
+          omzetRetailTotal += lineTotal;
+          hppRetailTotal += lineHpp;
+          if (!retailItems[key]) retailItems[key] = { name: key, qty: 0, omzet: 0, hpp: 0 };
+          retailItems[key].qty += qty;
+          retailItems[key].omzet += lineTotal;
+          retailItems[key].hpp += lineHpp;
+          if (isDirectSales) { hasRetailDirect = true; directItemNames.push(`${key} (x${qty})`); }
+        } else {
+          hppBhpTotal += lineHpp;
+          if (!bhpItems[key]) bhpItems[key] = { name: key, kategori: (i.type || 'BHP').toUpperCase(), qtyRm: 0, qtyLangsung: 0, omzetRm: 0, omzetLangsung: 0, hpp: 0 };
+          if (isDirectSales) {
+            omzetBhpLangsung += lineTotal;
+            bhpItems[key].qtyLangsung += qty;
+            bhpItems[key].omzetLangsung += lineTotal;
+            hasBhpDirect = true;
+            directItemNames.push(`${key} (x${qty})`);
+          } else {
+            omzetBhpRm += lineTotal;
+            bhpItems[key].qtyRm += qty;
+            bhpItems[key].omzetRm += lineTotal;
+          }
+          bhpItems[key].hpp += lineHpp;
+        }
+      });
+
+      if (isDirectSales && directItemNames.length > 0) {
+        let jenis = hasBhpDirect && hasRetailDirect ? 'Campuran BHP & Retail' : (hasBhpDirect ? 'Penjualan BHP Langsung' : 'Penjualan Retail');
+        directLogs.push({
+          tanggal: normalizeDateString(vO.tanggal),
+          id: vO.id_kunjungan,
+          jenis: jenis,
+          items: directItemNames.join(', '),
+          diskon: pCN(vO.diskon),
+          total: pCN(vO.grand_total)
+        });
+      }
+    });
+
+    const omzetBhpTotal = omzetBhpRm + omzetBhpLangsung;
+    const totalOmzetBarang = omzetBhpTotal + omzetRetailTotal;
+    const totalHppBarang = hppBhpTotal + hppRetailTotal;
+    const totalLabaBarang = totalOmzetBarang - totalHppBarang;
+
+    const w = window.open('', '_blank');
+    let logoHtml = dbState.branding.logo_url ? `<img src="${convertToDirectDriveLink(dbState.branding.logo_url)}" style="max-height: 50px; margin-bottom: 8px;">` : '';
+
+    let content = `
+      <html>
+      <head>
+        <title>Laporan Penjualan BHP & Retail - ${dbState.branding.nama_klinik}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 30px; color: #111; line-height: 1.4; font-size: 11px; }
+          .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 18px; }
+          .header h2 { margin: 0; font-size: 18px; text-transform: uppercase; }
+          .header p { margin: 2px 0 0; font-size: 11px; color: #444; }
+          .period-badge { background: #eff6ff; border: 1px solid #3b82f6; padding: 6px 14px; display: inline-block; font-weight: bold; font-size: 11px; border-radius: 4px; margin-bottom: 16px; }
+          .summary-grid { display: flex; gap: 10px; margin-bottom: 20px; }
+          .summary-card { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #f8fafc; }
+          .summary-card .lbl { font-size: 9px; font-weight: bold; color: #475569; text-transform: uppercase; }
+          .summary-card .val { font-size: 14px; font-weight: bold; margin-top: 4px; color: #0f172a; }
+          .summary-card .sub { font-size: 9px; color: #64748b; margin-top: 3px; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 10px; }
+          th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; }
+          th { background: #e2e8f0; font-weight: bold; text-transform: uppercase; font-size: 9px; }
+          .section-title { font-size: 12px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; text-transform: uppercase; }
+          .footer-sig { margin-top: 35px; display: flex; justify-content: space-between; page-break-inside: avoid; }
+          .sig-box { text-align: center; width: 200px; }
+          .sig-line { margin-top: 50px; border-top: 1px solid #000; font-weight: bold; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          ${logoHtml}
+          <h2>${dbState.branding.nama_klinik}</h2>
+          <p>${dbState.branding.subtitle_klinik}</p>
+        </div>
+
+        <div style="text-align: center;">
+          <div class="period-badge">LAPORAN KHUSUS PENJUALAN BHP, DRESSING &amp; RETAIL (NON-TINDAKAN)<br><span style="font-size:10px; font-weight:normal;">${periodLabel}</span></div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-card">
+            <div class="lbl">Total Penjualan BHP &amp; Dressing</div>
+            <div class="val">Rp ${Math.round(omzetBhpTotal).toLocaleString('id-ID')}</div>
+            <div class="sub">Via RM: Rp ${Math.round(omzetBhpRm).toLocaleString('id-ID')} | Langsung: Rp ${Math.round(omzetBhpLangsung).toLocaleString('id-ID')}</div>
+          </div>
+          <div class="summary-card">
+            <div class="lbl">Total Penjualan Retail / Apotek</div>
+            <div class="val">Rp ${Math.round(omzetRetailTotal).toLocaleString('id-ID')}</div>
+            <div class="sub">HPP Retail: Rp ${Math.round(hppRetailTotal).toLocaleString('id-ID')}</div>
+          </div>
+          <div class="summary-card" style="background:#f0fdf4;border-color:#10b981;">
+            <div class="lbl">Laba Kotor Barang (BHP + Retail)</div>
+            <div class="val" style="color:#047857;">Rp ${Math.round(totalLabaBarang).toLocaleString('id-ID')}</div>
+            <div class="sub">Total Omzet: Rp ${Math.round(totalOmzetBarang).toLocaleString('id-ID')} | HPP: Rp ${Math.round(totalHppBarang).toLocaleString('id-ID')}</div>
+          </div>
+        </div>
+
+        <div class="section-title">1. Rekapitulasi Penjualan Item BHP &amp; Dressing</div>
+        <table>
+          <thead>
+            <tr><th>No</th><th>Nama Item</th><th>Kat</th><th style="text-align:center;">Qty RM</th><th style="text-align:center;">Qty Langsung</th><th style="text-align:right;">Omzet RM</th><th style="text-align:right;">Omzet Langsung</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
+          </thead>
+          <tbody>
+    `;
+
+    const bhpArr = Object.values(bhpItems).sort((a, b) => (b.omzetRm + b.omzetLangsung) - (a.omzetRm + a.omzetLangsung));
+    if (bhpArr.length === 0) {
+      content += `<tr><td colspan="9" style="text-align:center;color:#666;">Belum ada penjualan BHP / Dressing pada periode ini.</td></tr>`;
+    } else {
+      bhpArr.forEach((b, idx) => {
+        const totO = b.omzetRm + b.omzetLangsung;
+        content += `<tr><td>${idx + 1}</td><td>${b.name}</td><td>${b.kategori}</td><td style="text-align:center;">${b.qtyRm}</td><td style="text-align:center;">${b.qtyLangsung}</td><td style="text-align:right;">Rp ${Math.round(b.omzetRm).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.omzetLangsung).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(b.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(totO - b.hpp).toLocaleString('id-ID')}</td></tr>`;
+      });
+    }
+
+    content += `
+          </tbody>
+        </table>
+
+        <div class="section-title">2. Rekapitulasi Penjualan Produk Retail / Apotek</div>
+        <table>
+          <thead>
+            <tr><th>No</th><th>Nama Produk Retail</th><th style="text-align:center;">Qty Terjual</th><th style="text-align:right;">Total Omzet</th><th style="text-align:right;">Total HPP</th><th style="text-align:right;">Laba Kotor</th></tr>
+          </thead>
+          <tbody>
+    `;
+
+    const retArr = Object.values(retailItems).sort((a, b) => b.omzet - a.omzet);
+    if (retArr.length === 0) {
+      content += `<tr><td colspan="6" style="text-align:center;color:#666;">Belum ada penjualan produk Retail pada periode ini.</td></tr>`;
+    } else {
+      retArr.forEach((r, idx) => {
+        content += `<tr><td>${idx + 1}</td><td>${r.name}</td><td style="text-align:center;">${r.qty}</td><td style="text-align:right;">Rp ${Math.round(r.omzet).toLocaleString('id-ID')}</td><td style="text-align:right;">Rp ${Math.round(r.hpp).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(r.omzet - r.hpp).toLocaleString('id-ID')}</td></tr>`;
+      });
+    }
+
+    content += `
+          </tbody>
+        </table>
+
+        <div class="section-title">3. Riwayat Transaksi Penjualan Langsung Kasir (Non-RM / Bebas)</div>
+        <table>
+          <thead>
+            <tr><th>No</th><th>Tanggal</th><th>ID Transaksi</th><th>Jenis Transaksi</th><th>Daftar Item</th><th style="text-align:right;">Diskon</th><th style="text-align:right;">Total Bayar</th></tr>
+          </thead>
+          <tbody>
+    `;
+
+    if (directLogs.length === 0) {
+      content += `<tr><td colspan="7" style="text-align:center;color:#666;">Tidak ada transaksi penjualan langsung kasir pada periode ini.</td></tr>`;
+    } else {
+      directLogs.forEach((log, idx) => {
+        content += `<tr><td>${idx + 1}</td><td>${log.tanggal}</td><td>${log.id}</td><td>${log.jenis}</td><td>${log.items}</td><td style="text-align:right;">Rp ${Math.round(log.diskon).toLocaleString('id-ID')}</td><td style="text-align:right;font-weight:bold;">Rp ${Math.round(log.total).toLocaleString('id-ID')}</td></tr>`;
+      });
+    }
+
+    content += `
+          </tbody>
+        </table>
+
+        <div class="footer-sig">
+          <div class="sig-box">
+            <p>Dibuat Oleh,</p>
+            <div class="sig-line">Admin Kasir / Logistik</div>
           </div>
           <div class="sig-box">
             <p>Disetujui Oleh,</p>
@@ -2339,20 +2741,118 @@
       if (dbState[k]) {
         dbState[k].splice(i, 1);
         saveState();
-        if (c === 'sdm') renderMasterSDMTable(); else if (c === 'layanan') renderMasterLayananTable();
+        if (c === 'sdm') { renderMasterSDMTable(); populateMedisDropdowns(); }
+        else if (c === 'layanan') { renderMasterLayananTable(); populateBillingDropdowns(); }
         else if (c === 'luka') { renderMasterLukaTable(); populateMedisDropdowns(); }
         else if (c === 'bhpdressing') { renderMasterBHPDressingTable(); populateBillingDropdowns(); populateKasirRetailDropdown(); }
         else if (c === 'retail') { renderMasterRetailTable(); populateKasirRetailDropdown(); }
         else if (c === 'kepatuhan') { renderMasterKepatuhan(); populateTimeDropdowns(); }
         else if (c === 'pasien') { renderMasterPasienTable(); renderTablePasien(); populateMedicalRecordLookup(); }
-        else if (c === 'user') renderMasterUserTable();
-        showToast("Item dihapus!");
+        else if (c === 'user') { renderMasterUserTable(); }
+        showToast("Data master berhasil dihapus!");
       }
     });
   }
 
-  function renderMasterSDMTable() { const tb = $('tbody-master-sdm'); if (tb) tb.innerHTML = dbState.sdm.map((s, i) => `<tr class="border-b border-eco-900/60"><td class="td-cls font-mono text-eco-500">${i + 1}</td><td class="td-cls text-white font-bold">${s.nama_petugas}</td><td class="td-cls text-right font-mono text-neon-teal">Rp ${pCN(s.gaji_pokok).toLocaleString('id-ID')}</td><td class="td-cls text-center"><button onclick="editMasterItem('sdm',${i})" class="act-e"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button><button onclick="deleteMasterItem('sdm',${i})" class="act-x"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join(''); if (typeof lucide !== 'undefined') lucide.createIcons(); }
-  function handleSaveSDM(e) { e.preventDefault(); const n = v('sdm-nama').trim(), g = pCN(v('sdm-gaji')); if (!n) return; if (editSDMIndex !== null) { dbState.sdm[editSDMIndex] = { nama_petugas: n, gaji_pokok: g }; editSDMIndex = null; } else dbState.sdm.push({ nama_petugas: n, gaji_pokok: g }); saveState(); e.target.reset(); cancelEdit('sdm'); renderMasterSDMTable(); populateMedisDropdowns(); showToast("SDM disimpan!"); }
+  function renderMasterSDMTable() {
+    const tb = $('tbody-master-sdm');
+    if (tb) tb.innerHTML = dbState.sdm.map((s, i) => `<tr class="border-b border-eco-900/60"><td class="td-cls font-mono text-eco-500">${s.id_petugas || ('SDM' + String(i + 1).padStart(3, '0'))}</td><td class="td-cls text-white font-bold">${s.nama_petugas}</td><td class="td-cls text-right font-mono text-neon-green">Rp ${pCN(s.gaji_pokok).toLocaleString('id-ID')}</td><td class="td-cls text-center"><button onclick="editMasterItem('sdm',${i})" class="act-e"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button><button onclick="deleteMasterItem('sdm',${i})" class="act-x"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join('');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function handleSaveSDM(e) {
+    e.preventDefault();
+    const n = v('sdm-nama').trim(), g = pCN(v('sdm-gaji'));
+    if (!n) return;
+    if (editSDMIndex !== null) {
+      dbState.sdm[editSDMIndex] = { ...dbState.sdm[editSDMIndex], nama_petugas: n, gaji_pokok: g };
+      editSDMIndex = null;
+    } else {
+      dbState.sdm.push({ id_petugas: "SDM" + (dbState.sdm.length + 1).toString().padStart(3, '0'), nama_petugas: n, gaji_pokok: g });
+    }
+    saveState(); e.target.reset(); cancelEdit('sdm'); renderMasterSDMTable(); populateMedisDropdowns();
+    showToast("Data SDM disimpan!");
+  }
+
+  function populateOpsCategorySuggestions() {
+    const dl = $('ops-kategori-list');
+    if (!dl) return;
+    const defaults = ['Listrik & Air', 'Sewa Tempat', 'Internet & Wifi', 'Kebersihan & Sampah', 'Bonus & Lembur', 'ATK & Perlengkapan', 'Lain-Lain'];
+    const used = (dbState.pengeluaran_lain || []).map(x => String(x.kategori || '').trim()).filter(Boolean);
+    const uniqueCats = [...new Set([...defaults, ...used])];
+    dl.innerHTML = uniqueCats.map(c => `<option value="${c.replace(/"/g, '&quot;')}"></option>`).join('');
+  }
+
+  function renderMasterOpsTable() {
+    populateOpsCategorySuggestions();
+    const tb = $('tbody-master-ops');
+    if (!tb) return;
+    const list = Array.isArray(dbState.pengeluaran_lain) ? dbState.pengeluaran_lain : [];
+    if (!list.length) {
+      tb.innerHTML = `<tr><td colspan="5" class="p-4 text-center italic text-eco-500 text-xs font-semibold">Belum ada catatan beban operasional.</td></tr>`;
+      return;
+    }
+    const indexed = list.map((item, idx) => ({ item, idx }));
+    indexed.sort((a, b) => String(b.item.tanggal || '').localeCompare(String(a.item.tanggal || '')));
+    tb.innerHTML = indexed.map(({ item, idx }) => `<tr class="border-b border-eco-900/60"><td class="td-cls font-mono text-neon-green text-xs">${normalizeDateString(item.tanggal) || '-'}</td><td class="td-cls text-yellow-400 text-xs font-bold">${item.kategori || 'Lain-Lain'}</td><td class="td-cls text-white font-semibold">${item.deskripsi || '-'}</td><td class="td-cls text-right font-mono text-amber-300 font-bold">Rp ${pCN(item.nominal).toLocaleString('id-ID')}</td><td class="td-cls text-center whitespace-nowrap"><button onclick="editOpsMaster(${idx})" class="act-e"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button><button onclick="deleteOpsMaster(${idx})" class="act-x"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join('');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function handleSaveOpsMaster(e) {
+    e.preventDefault();
+    const tgl = v('ops-tanggal') || getLocalDateString();
+    const kat = v('ops-kategori').trim() || 'Lain-Lain';
+    const desk = v('ops-deskripsi').trim();
+    const nom = pCN(v('ops-nominal'));
+    if (!kat || !desk || nom <= 0) return showToast("Isi kategori, deskripsi, dan nominal biaya!", false);
+    if (!Array.isArray(dbState.pengeluaran_lain)) dbState.pengeluaran_lain = [];
+    if (editOpsIndex !== null && dbState.pengeluaran_lain[editOpsIndex]) {
+      dbState.pengeluaran_lain[editOpsIndex] = { ...dbState.pengeluaran_lain[editOpsIndex], tanggal: tgl, kategori: kat, deskripsi: desk, nominal: nom };
+      editOpsIndex = null;
+    } else {
+      dbState.pengeluaran_lain.push({ id: generateTxId("EXP"), tanggal: tgl, kategori: kat, deskripsi: desk, nominal: nom });
+    }
+    saveState();
+    cancelEditOps();
+    renderMasterOpsTable();
+    renderPelaporanTab();
+    showToast("Beban operasional disimpan!");
+  }
+
+  function editOpsMaster(i) {
+    const item = (dbState.pengeluaran_lain || [])[i];
+    if (!item) return;
+    editOpsIndex = i;
+    setV('ops-tanggal', normalizeDateString(item.tanggal) || getLocalDateString());
+    setV('ops-kategori', item.kategori || 'Lain-Lain');
+    setV('ops-deskripsi', item.deskripsi || '');
+    setV('ops-nominal', pCN(item.nominal));
+    if ($('btn-cancel-ops')) $('btn-cancel-ops').classList.remove('hidden');
+    if ($('btn-save-ops')) $('btn-save-ops').innerText = 'Update Biaya';
+  }
+
+  function deleteOpsMaster(i) {
+    showCustomConfirm("Hapus Beban Operasional", "Hapus permanen catatan biaya operasional ini?", () => {
+      if (Array.isArray(dbState.pengeluaran_lain) && dbState.pengeluaran_lain[i]) {
+        dbState.pengeluaran_lain.splice(i, 1);
+        if (editOpsIndex === i) cancelEditOps();
+        saveState();
+        renderMasterOpsTable();
+        renderPelaporanTab();
+        showToast("Catatan beban operasional dihapus!");
+      }
+    });
+  }
+
+  function cancelEditOps() {
+    editOpsIndex = null;
+    setV('ops-tanggal', getLocalDateString());
+    setV('ops-kategori', '');
+    setV('ops-deskripsi', '');
+    setV('ops-nominal', '');
+    if ($('btn-cancel-ops')) $('btn-cancel-ops').classList.add('hidden');
+    if ($('btn-save-ops')) $('btn-save-ops').innerText = 'Simpan Biaya';
+  }
 
   function renderMasterLayananTable() { const tb = $('tbody-master-layanan'); if (tb) tb.innerHTML = dbState.layanan.map((l, i) => `<tr class="border-b border-eco-900/60"><td class="td-cls font-mono text-eco-500">${l.kode_jasa}</td><td class="td-cls text-white font-bold">${l.nama_tindakan}</td><td class="td-cls text-right font-mono text-neon-teal">Rp ${pCN(l.tarif).toLocaleString('id-ID')}</td><td class="td-cls text-center font-mono">${l.persen_jasa_medis}%</td><td class="td-cls text-right font-mono">Rp ${pCN(l.fee_custom).toLocaleString('id-ID')}</td><td class="td-cls text-center"><button onclick="editMasterItem('layanan',${i})" class="act-e"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button><button onclick="deleteMasterItem('layanan',${i})" class="act-x"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td></tr>`).join(''); if (typeof lucide !== 'undefined') lucide.createIcons(); }
   function handleSaveLayanan(e) { e.preventDefault(); const n = v('layanan-nama').trim(), t = pCN(v('layanan-tarif')), p = pCN(v('layanan-persen')), f = pCN(v('layanan-fee')); if (!n) return; if (editLayananIndex !== null) { dbState.layanan[editLayananIndex] = { kode_jasa: dbState.layanan[editLayananIndex].kode_jasa, nama_tindakan: n, tarif: t, persen_jasa_medis: p, fee_custom: f }; editLayananIndex = null; } else dbState.layanan.push({ kode_jasa: "JS" + (dbState.layanan.length + 1).toString().padStart(3, '0'), nama_tindakan: n, tarif: t, persen_jasa_medis: p, fee_custom: f }); saveState(); e.target.reset(); cancelEdit('layanan'); renderMasterLayananTable(); populateBillingDropdowns(); showToast("Layanan disimpan!"); }
